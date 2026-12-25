@@ -49,6 +49,7 @@ class Statement(BaseModel):
     heading: str = ""  # starts a new section
     style: Style = "text"
     formula: str = ""  # LaTeX, drawn on its own line after the text
+    formula_added: bool = False  # the notes state the words but not the formula
 
 
 class Doubt(BaseModel):
@@ -268,14 +269,21 @@ def answer_doubt(sarvam: Sarvam, notes: Notes, question: str, language: Language
                            "main ideas so that they reach from the first page to the last, and cite the passage of each.")
         rest = {i: t for i, t in said.items() if i not in proof}
         joint = in_notes(sarvam, rest, text) if cited else set()
+        # The notes may say it in words and leave the formula out. Then the words keep their page and only the formula is marked as added.
+        words = {i: readable(rich[i]) for i in rest if i not in joint and formulas[i]}
+        worded = prove(sarvam, words, named, cited) if cited and words else {}
         general = sound(sarvam, {i: t for i, t in rest.items() if i not in joint and not t.endswith("?")}, meant.question, text)
+        for i in worded:
+            formulas[i] = formulas[i] if i in general else ""
+        proof = proof | worded
         kept = [i for i in said if i in proof or i in joint or i in general]
         if not kept:
             raise Rejected("These statements could not be confirmed. Stay close to the passages and check their numbers, and use "
                            "passage 0 only for textbook facts that you are sure of. Always answer the student.")
         gaps = len(texts) > 1 and len(kept) * 2 <= len(texts)
         shown, heads = translated(sarvam, [rich[i] for i in kept], headings(d.statements, kept), language)
-        look = [{"text": t, "heading": "" if listing else h, "style": d.statements[i].style, "formula": "" if listing else formulas[i]} for t, h, i in zip(shown, heads, kept, strict=True)]
+        look = [{"text": t, "heading": "" if listing else h, "style": d.statements[i].style, "formula": "" if listing else formulas[i],
+                 "formula_added": i in worded and bool(formulas[i]) and not listing} for t, h, i in zip(shown, heads, kept, strict=True)]
         return [Statement(origin="page", **k, **source(cited[proof[i]]).model_dump()) if i in proof
                 else Statement(origin="notes" if i in joint else "general", **k) for k, i in zip(look, kept, strict=True)]
 

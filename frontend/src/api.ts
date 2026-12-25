@@ -12,7 +12,8 @@ export type Depth = "brief" | "detailed";
 export interface Doubt { id: string; question: string; language: Language; mode: Depth; found: boolean; partly: boolean; statements: Said[] }
 /** page: one passage states it. notes: the notes as a whole do. general: background from outside the notes. chat: small talk. */
 export interface Said { text: string; origin: "page" | "notes" | "general" | "chat"; page: number | null; quote: string; boxes: number[][];
-  heading: string; style: "text" | "bullet" | "step"; formula: string }
+  heading: string; style: "text" | "bullet" | "step"; formula: string;
+  formula_added?: boolean }   // the words are on the page, the formula is not
 export interface QuizQuestion { id: string; topic: string; question: string; options: string[]; language: Language }
 export interface QuizResult extends Cited { choice: number; answer: number; explanation: string }
 export interface Progress { page: number; topic: string; answers: number; score: number }

@@ -18,16 +18,16 @@ export function parts(text: string): Part[] {
   return out;
 }
 
-export interface Line { text: string; formula: string }
+export interface Line { text: string; formula: string; added?: boolean }
 /** Statements in a row that come from the same place read as one paragraph and carry one label. */
 export interface Block { heading: string; style: Said["style"]; lines: Line[]; from: Said; boxes: number[][] }
 
 export function blocks(statements: Said[], texts: string[], headings: string[]): Block[] {
   const out: Block[] = [];
   statements.forEach((s, i) => {
-    const line = { text: texts[i] ?? s.text, formula: s.formula ?? "" }, heading = headings[i] ?? s.heading ?? "", style = s.style ?? "text";
+    const line = { text: texts[i] ?? s.text, formula: s.formula ?? "", ...(s.formula_added && { added: true }) }, heading = headings[i] ?? s.heading ?? "", style = s.style ?? "text";
     const last = out[out.length - 1];
-    if (last && !heading && style === "text" && last.style === "text" && last.from.origin === s.origin && last.from.page === s.page && last.lines.length < 3) {
+    if (last && !heading && style === "text" && last.style === "text" && last.from.origin === s.origin && last.from.page === s.page && last.lines.length < 2) {
       last.lines.push(line); last.boxes = [...last.boxes, ...s.boxes];
     } else out.push({ heading, style, lines: [line], from: s, boxes: s.boxes });
   });

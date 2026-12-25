@@ -38,3 +38,7 @@ test("copied text reads well on its own", () => {
 test.each(["w_{t+1} = w_t - \\alpha \\frac{\\partial L}{\\partial w} \\bigg|_{w_t}", "L(w) = \\frac{1}{N} \\sum_{i=1}^{N} \\| f_w(x_i^0) - y_i^0 \\|_2^2", "6\\,\\Omega"])("KaTeX draws %s", (latex) => {
   expect(katex.renderToString(latex, { displayMode: true, strict: "ignore" })).toContain("katex-html");
 });
+
+test("a formula the notes do not have is marked on its own", () => {
+  expect(lay([said("Words.", { formula: "a = b", formula_added: true })])[0]!.lines[0]).toEqual({ text: "Words.", formula: "a = b", added: true });
+});

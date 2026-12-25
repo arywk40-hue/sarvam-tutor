@@ -165,6 +165,7 @@ textarea::placeholder { color: var(--soft); }
 .prose li::marker { color: var(--accent); font-weight: 575; }
 .prose .chip { min-height: 1.5rem; padding: 0 .6rem; font-size: .82rem; vertical-align: .08em; }
 .prose .aside { font-size: .82rem; }
+.prose .added { display: block; margin-top: -.45rem; text-align: center; }
 .inline .katex { font-size: 1.06em; }
 .equation { display: block; margin: .85rem 0; padding: .9rem 1.1rem; overflow-x: auto; overflow-y: hidden; border-radius: .9rem; background: #f3f9f6; text-align: center; scrollbar-width: thin; }
 .equation .katex-display { margin: 0; }

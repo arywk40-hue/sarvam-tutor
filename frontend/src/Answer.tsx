@@ -12,6 +12,7 @@ export default function Answer({ of, label }: { of: Block[]; label: (b: Block) =
   const body = (b: Block) => b.lines.map((l, i) => (
     <Fragment key={i}>
       <Rich of={l.text} />{i === b.lines.length - 1 && <>{" "}{label(b)}</>}{l.formula ? <Formula latex={l.formula} block /> : " "}
+      {l.added && <span className="aside added" lang="en">Formula not in your notes</span>}
     </Fragment>
   ));
   return groups.map((g, i) => {
@@ -19,7 +20,7 @@ export default function Answer({ of, label }: { of: Block[]; label: (b: Block) =
     return (
       <Fragment key={i}>
         {first.heading && <h3><Rich of={first.heading} /></h3>}
-        {first.style === "text" ? <p>{body(first)}</p> : <List>{g.map((b, k) => <li key={k}>{body(b)}</li>)}</List>}
+        {first.style === "text" || g.length === 1 ? <p>{body(first)}</p> : <List>{g.map((b, k) => <li key={k}>{body(b)}</li>)}</List>}
       </Fragment>
     );
   });

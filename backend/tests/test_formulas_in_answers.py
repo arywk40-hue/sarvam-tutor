@@ -80,3 +80,15 @@ def test_a_list_of_exam_questions_has_no_formulas_or_headings():
     sarvam.meant = {"kind": "overview", "question": "List likely exam questions from these notes."}
     [s] = ask(sarvam).statements
     assert (s.heading, s.formula, s.style) == ("", "", "step") and "questions that an examiner" in sarvam.calls[0][1]["content"]
+
+
+@pytest.mark.parametrize("formula_is_right", [True, False])
+def test_words_keep_their_page_when_only_the_formula_is_new(formula_is_right):
+    def yes(t):
+        if "Formula:" not in t:
+            return 0.9
+        return 0.9 if formula_is_right and "standard textbook" in t else 0.1
+    sarvam = FakeSarvam({"topic": "Rate", "statements": [st("The updates overshoot the minimum.", formula="w = w - g")]}, yes=yes)
+    [s] = ask(sarvam).statements
+    assert s.origin == "page" and s.page == 1
+    assert (s.formula, s.formula_added) == (("w = w - g", True) if formula_is_right else ("", False))
