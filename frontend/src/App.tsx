@@ -41,7 +41,7 @@ export function App() {
   const [practise, setPractise] = useState<{ page: number } | null>(null);
   const [revising, setRevising] = useState(false);   // the notes would give the answers away
   const [exam, setExam] = useState(false);   // a paper is running: everything else waits
-  const { busy, error, run } = useTask<"upload" | "link" | "scan">();
+  const { busy, error, run } = useTask<"upload" | "sample" | "link" | "scan">();
   const [chat, setChat] = useState<Chat | null>(null);
   const [chats, setChats] = useState<Chat[]>([]);
   const listChats = () => void allChats().then(setChats);
@@ -62,6 +62,7 @@ export function App() {
   const talk = (c: Chat) => { stopAudio(); setChat(c); keep({ chat: c.id }); };
   async function add(doc: Doc, file: File | null) { await keepNotes(doc, language, file); setNews(""); talk(newChat(doc)); open(fresh(doc), "doubts"); account.syncSoon(); }
   const upload = (file: File) => run("upload", async () => add(await api.upload(file), file));
+  const sample = () => run("sample", async () => { const file = await sampleNotes(); await add(await api.upload(file), file); });
   const link = (url: string) => run("link", async () => add(await api.link(url), null));
   const scan = () => run("scan", async () => { const d = await api.scan(doc!.id, language); setDoc(d); await keepRead(d.id).catch(() => {}); });
   const go = (m: Mode) => { stopAudio(); setMode(m); keep({ mode: m }); };
@@ -132,7 +133,7 @@ export function App() {
                 <button className="quiet" onClick={drop}>Forget these notes, chats and progress</button>
               </div>
             )}
-            {picking && <Drop busy={busy} onFile={upload} onLink={link} where={account.person ? "Your notes and chats are saved in your account. Nobody else can see them." : account.client ? "You can study without signing in. Your notes and chats are then saved only in this browser, and nobody else who opens this site sees them." : "No login needed. Your notes and chats are saved in this browser, so other people who open this site see only their own."} />}
+            {picking && <Drop busy={busy} onFile={upload} onSample={sample} onLink={link} where={account.person ? "Your notes and chats are saved in your account. Nobody else can see them." : account.client ? "You can study without signing in. Your notes and chats are then saved only in this browser, and nobody else who opens this site sees them." : "No login needed. Your notes and chats are saved in this browser, so other people who open this site see only their own."} />}
             {picking && doc && (
               <div className="next">
                 <span>{doc.name} stays saved, with its chats and progress.</span>
@@ -197,7 +198,14 @@ function ScanButton({ doc, busy, onScan }: { doc: Doc; busy: boolean; onScan: ()
   return <button className="dark" onClick={onScan} disabled={busy}>{busy ? "Reading the scan. This can take a minute…" : `Read ${what}`}</button>;
 }
 
-function Drop({ busy, onFile, onLink, where }: { where: string; busy: string | null; onFile: (f: File) => void; onLink: (url: string) => void }) {
+/** Notes that come with the app, so that anyone can try it without a PDF of their own. */
+async function sampleNotes(): Promise<File> {
+  const reply = await fetch("/sample-notes.pdf").catch(() => null);
+  if (!reply?.ok) throw new Error("The sample notes did not load. Check your connection, then try again.");
+  return new File([await reply.blob()], "Machine learning notes (sample).pdf", { type: "application/pdf" });
+}
+
+function Drop({ busy, onFile, onSample, onLink, where }: { where: string; busy: string | null; onFile: (f: File) => void; onSample: () => void; onLink: (url: string) => void }) {
   const [url, setUrl] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -211,7 +219,10 @@ function Drop({ busy, onFile, onLink, where }: { where: string; busy: string | n
       </svg>
       <h2>Drop your lecture PDF here</h2>
       <p>Typed or scanned notes</p>
-      <button className="dark" disabled={!!busy} onClick={() => input.current?.click()}>{busy === "upload" ? "Reading your PDF…" : "Choose a PDF"}</button>
+      <div className="pick">
+        <button className="dark" disabled={!!busy} onClick={() => input.current?.click()}>{busy === "upload" ? "Reading your PDF…" : "Choose a PDF"}</button>
+        <button className="light" disabled={!!busy} onClick={onSample}>{busy === "sample" ? "Opening the sample…" : "Try sample notes"}</button>
+      </div>
       <input ref={input} type="file" accept="application/pdf,.pdf" hidden aria-label="Lecture PDF"
              onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
       <form className="link" onSubmit={(e) => { e.preventDefault(); if (url.trim() && !busy) onLink(url); }}>

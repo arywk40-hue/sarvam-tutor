@@ -1,7 +1,30 @@
 # Sarvam Tutor
 
-A study app for your own lecture notes. Upload a typed or scanned PDF, or paste a link to a website, research paper or
-GitHub repo, then:
+**You can read your notes ten times and still freeze when an examiner asks one question.** Sarvam Tutor lets you practise the
+hard part: explaining it out loud. It asks you questions from your own lecture notes, listens to your answer in English, Hindi or a
+mix, and shows what you missed, with the page it is on.
+
+- **Live link:** <https://sarvam-tutor.onrender.com> (after an update or a restart, the first visit can take about a minute)
+- **Demo video:** [a three-minute walkthrough](https://drive.google.com/file/d/1WwcD_t87d2PCAdtaFamtG_JtMsX-pS1h/view)
+
+| Face a viva out loud | Ask any doubt, and see the page |
+| --- | --- |
+| ![Viva Mode marks a spoken answer against the notes](docs/viva.jpg) | ![An answer with a formula, beside the page it comes from](docs/doubt.jpg) |
+| **Call the tutor, and switch languages** | **Watch a lesson made from your page** |
+| ![A call with the tutor in English and Hindi](docs/call.jpg) | ![A narrated lesson that points at the notes](docs/lesson.jpg) |
+
+These are screenshots of the real app. The spoken answers in them are a computer voice.
+
+### Try it in a minute
+
+1. Open the [live link](https://sarvam-tutor.onrender.com) and press **Try sample notes**. No login and no PDF needed.
+2. Ask "overfitting kya hota hai?" and press the page number to see where the answer comes from.
+3. Open **Viva Mode**, answer one question aloud and see your marks.
+4. Go back to **Ask a doubt** and press **Call the tutor**.
+
+## What it does
+
+Upload a typed or scanned PDF, or paste a link to a website, research paper or GitHub repo, then:
 
 - **Ask a doubt**, typed or spoken, in 11 Indian languages, English included, or a mix. Ask in your own words: "what is my professor trying
   to teach", "page 2 samjhao" and "simpler please" all work. It is one continuous chat that remembers what you
@@ -34,9 +57,6 @@ GitHub repo, then:
 
 Built for the Sarvam Year-End Hackathon 2026, track **Learn a New Skill**. This is an independent project that uses
 Sarvam's APIs. It is not an official Sarvam product.
-
-- **Live link:** <https://sarvam-tutor.onrender.com> (after an update or a restart, the first visit can take about a minute)
-- **Demo video:** [a three-minute walkthrough](https://drive.google.com/file/d/1WwcD_t87d2PCAdtaFamtG_JtMsX-pS1h/view)
 
 ## Status
 
