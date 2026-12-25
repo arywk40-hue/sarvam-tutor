@@ -25,7 +25,7 @@ from app.pdf import MAX_SCAN_PAGES, BBox, Block, Page, extract_pages, photo_to_p
 from app.quiz import write_quiz
 from app.sarvam import LANGUAGES, Sarvam, SarvamClient, Transcript
 from app.store import Document, DoubtTurn, QuizTurn, Store, VivaTurn, new_id, mcq_result, public_mcq, public_question, report, session, turn
-from app.search import Notes
+from app.search import Notes, spread
 from app.summary import write_summary
 from app.tutor import Doubt, Mode, Statement, answer_doubt, translate_answer
 from app.viva import grade_answer, write_follow_up, write_question
@@ -39,6 +39,7 @@ OLD_ID = r"^[0-9a-f]{32}$"  # as new_id() makes them
 SAVED_KEY = r"^(chat|notes|pdf|read):[0-9a-zA-Z.\-]{1,64}$"  # as the browser names what it saves
 MAX_BODY = (MAX_FILE_MB + 1) * 1024 * 1024
 JOB_ID = r"^[0-9a-zA-Z-]{8,64}$"
+CALL_CHARS = 12_000  # of the notes that the spoken tutor gets at the start of a call
 COOKIE = "sarvam_tutor_sign_in"
 SITE = ROOT / "frontend" / "dist"
 
@@ -78,6 +79,10 @@ class DoubtIn(LanguageIn):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=1000)]
     mode: Mode = "brief"
     earlier: Annotated[list[Said], Field(max_length=8)] | None = None  # this chat so far. The browser keeps chats, so it knows best.
+
+
+class CallIn(BaseModel):
+    about: Annotated[str, Field(max_length=1000)] = ""  # the student's latest question
 
 
 class LessonIn(LanguageIn):
@@ -136,6 +141,7 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
     sign_ins = Limits(60, 0)  # checking a sign-in asks Google
     limits = Limits(settings.requests_per_minute, settings.requests_per_day)
     clip_limits = Limits(0, settings.clips_per_day)
+    call_limits = Limits(0, settings.calls_per_day)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -174,7 +180,7 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
     @app.get("/api/me")
     def me(token: SignIn = None) -> dict:
         person = accounts.who(token)
-        return {"client_id": accounts.client_id if accounts.on else "", "person": person and {"id": person.id, "name": person.name}}
+        return {"client_id": accounts.client_id if accounts.on else "", "calls": settings.calls, "person": person and {"id": person.id, "name": person.name}}
 
     @app.post("/api/sign-in")
     def sign_in(body: SignInIn, request: Request, response: Response) -> dict:
@@ -351,6 +357,31 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
                 return sarvam.transcribe(data, kind)  # the plain words are still a question
         said = hear(audio, listen)
         return {"transcript": said.text, "language": said.language}
+
+    # --- Talk with the tutor. The browser speaks with Sarvam directly, but only this server knows the key. ---
+
+    @app.post("/api/documents/{doc_id}/call")
+    def new_call(doc_id: str, body: CallIn) -> dict:
+        """What the tutor should know: the parts about the latest question, or else pages from the whole notes."""
+        doc = store.get(doc_id)
+        notes = doc.notes or Notes(sarvam, doc.pages)
+        pages = notes.search(body.about) if body.about.strip() else spread(notes.whole(), CALL_CHARS)
+        texts = [f"Page {p.number}:\n{p.text}" for p in pages]
+        if sum(map(len, texts)) + 2 * len(texts) > CALL_CHARS:  # shorten each one, so that none is lost
+            texts = [t[:CALL_CHARS // len(texts) - 2] for t in texts]
+        return {"notes": "\n\n".join(texts)}
+
+    @app.get("/api/documents/{doc_id}/call/orgs/{path:path}")
+    def call_address(doc_id: str, path: str) -> dict:
+        """Sarvam's SDK asks here for the address of its call. The path that it adds is not used: the agent is always ours."""
+        store.get(doc_id)
+        if not settings.calls:
+            raise AppError(404, "no_calls", "Calls are not set up on this server.")
+        try:
+            call_limits.spend("")
+        except AppError as e:
+            raise AppError(429, "daily_limit", "Today's calls are used up. Come back tomorrow, or type your question.") from e
+        return sarvam.call_address()
 
     @app.post("/api/documents/{doc_id}/read-photo")
     def read_photo(doc_id: str, file: UploadFile, language: Annotated[Language, Form()] = "en") -> dict:

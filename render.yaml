@@ -14,5 +14,13 @@ services:
         sync: false
       - key: DATABASE_URL
         sync: false
+      - key: VOICE_API_KEY  # optional: these four switch on calls with the tutor
+        sync: false
+      - key: VOICE_ORG_ID
+        sync: false
+      - key: VOICE_WORKSPACE_ID
+        sync: false
+      - key: VOICE_AGENT_ID
+        sync: false
       - key: MAX_NOTES_MB
         value: "200"  # the free plan has 512 MB of memory, and the app itself needs about 160

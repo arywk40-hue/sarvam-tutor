@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "re
 import { api, type Depth, type Doubt, type Language } from "./api";
 import { Chats } from "./PastChats";
 import { joinTurns, saveTurn, talkOf, type Chat } from "./chats";
+import { Call } from "./Call";
 import { Listen } from "./Listen";
 import { shrink } from "./photo";
 import { Recorder } from "./Recorder";
@@ -20,11 +21,13 @@ const cited = (d: Doubt | undefined): Shown | null => {
   return s ? { page: s.page!, boxes: s.boxes } : null;
 };
 
-export function Doubts({ doc, language, active, chat, chats, onSaved, onNew, onOpen, onRemove }: {
-  doc: string; language: Language; active: boolean; chat: Chat; chats: Chat[]; onSaved: () => void; onNew: () => void; onOpen: (c: Chat) => void; onRemove: (c: Chat) => void;
+export function Doubts({ doc, calls, language, active, chat, chats, onSaved, onNew, onOpen, onRemove }: {
+  doc: string; calls: boolean; language: Language; active: boolean; chat: Chat; chats: Chat[]; onSaved: () => void; onNew: () => void; onOpen: (c: Chat) => void; onRemove: (c: Chat) => void;
 }) {
   const saved = chat.turns;
   const [listed, setListed] = useState(false);
+  const [calling, setCalling] = useState(false);
+  useEffect(() => { if (!active) setCalling(false); }, [active]);   // coming back must not start another call
   const [text, setText] = useState("");
   const [depth, setDepth] = useState<Depth>("brief");
   const [turns, setTurns] = useState<Doubt[]>(saved);
@@ -107,7 +110,7 @@ export function Doubts({ doc, language, active, chat, chats, onSaved, onNew, onO
             </article>
           )}
         </div>
-        <form className="composer" onSubmit={(e) => { e.preventDefault(); ask(text); }}>
+        {calling && active ? <Call doc={doc} language={language} about={turns[turns.length - 1]?.question ?? ""} onClose={() => setCalling(false)} /> : <form className="composer" onSubmit={(e) => { e.preventDefault(); ask(text); }}>
           {!checked && text && <p role="status" className="cite">This is what I read in your photo. Correct it if needed, then send it. I can't read diagrams.</p>}
           {photo.error && <p role="alert" className="error inline">{photo.error}</p>}
           <label htmlFor="doubt" className="sr-only">Your question</label>
@@ -121,11 +124,12 @@ export function Doubts({ doc, language, active, chat, chats, onSaved, onNew, onO
             {active && <Recorder quiet label="Speak" busyLabel="Writing it down…" send={(audio, signal) => api.dictate(doc, audio, signal)}
                                  onAnswer={(a) => { setText(a.transcript.slice(0, LONGEST)); box.current?.focus(); }} />}
             <button type="button" className="tool" aria-pressed={depth === "detailed"} onClick={() => setDepth(depth === "brief" ? "detailed" : "brief")}>Detailed answer</button>
+            {calls && <button type="button" className="tool" disabled={busy} onClick={() => setCalling(true)}>Call the tutor</button>}
             <button type="submit" className="send" aria-label="Ask" disabled={busy || text.trim().length < 2}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" /></svg>
             </button>
           </div>
-        </form>
+        </form>}
       </section>
       {listed && (
         <div className="drawer" role="dialog" aria-label="Past chats" onKeyDown={(e) => { if (e.key === "Escape") setListed(false); }}>

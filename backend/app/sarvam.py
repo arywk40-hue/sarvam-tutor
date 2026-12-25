@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from typing import Protocol
+from urllib.parse import quote
 
 import httpx
 from pydantic import ValidationError
@@ -30,6 +31,7 @@ SPEAKERS = {"bn-IN": "roopa_bn_conversational", "gu-IN": "pooja_gu_conversationa
 LANGUAGES = ("en-IN", "hi-IN", "ml-IN", "od-IN", *SPEAKERS)
 EMBED_URL = "https://api.sarvam.ai/v2/embeddings"  # the SDK (0.1.52) has no method for it
 EMBED_BATCH = 64
+CALL_URL = "https://apps.sarvam.ai/api/app-runtime/orgs/{}/workspaces/{}/apps/{}/url"
 CONNECT_SECONDS = 3
 MAX_SPEECH_CHARS = 2500
 MAX_LESSON_CHARS = 500  # longer scenes use the usual voice
@@ -87,6 +89,9 @@ class Sarvam(Protocol):
 
     def download(self, address: str) -> bytes:
         """A file of a finished job."""
+
+    def call_address(self) -> dict:
+        """Voice Agents. An address for one call with the tutor, in the form that Sarvam's browser SDK expects."""
 
     def speak(self, text: str, language: str, lesson: bool = False) -> bytes:
         """Bulbul. MP3 audio of `text` in a BCP-47 language. A lesson can have a voice model of its own."""
@@ -233,6 +238,18 @@ class SarvamClient:
             with suppress(ValidationError):  # the job starts, but the SDK (0.1.52) expects other fields in the reply
                 client.dubbing.start(job_id=job.job_id)
         return job.job_id
+
+    def call_address(self) -> dict:
+        s = self._settings
+        ids = (quote(i, safe="") for i in (s.voice_org_id, s.voice_workspace_id, s.voice_agent_id))
+        with self._call("voice agent"):
+            r = self._http.get(CALL_URL.format(*ids), params={"interaction_type": "call"}, headers={"X-API-Key": s.voice_api_key})
+            if r.status_code != 200:
+                raise ApiError(status_code=r.status_code, body=r.text[:500])
+            reply = r.json()
+        if not (reply.get("url") and reply.get("reference_id")):  # an agent without a committed version has no address
+            raise AppError(503, "no_tutor", "The spoken tutor is not available now. You can still type your question.")
+        return {"url": reply["url"], "reference_id": reply["reference_id"]}
 
     def dubbed(self, job: str) -> Dub:
         with self._call("dubbing") as client:

@@ -19,6 +19,8 @@ GitHub repo, then:
   checks each point against its page. They can be read aloud and printed, and they stay in the browser.
 - **Video lesson** explains a topic in about a minute. Each scene has a title, Bulbul's narration and captions, and zooms into
   the passage of the notes it comes from. The lesson can be saved as a video file.
+- **Call the tutor.** Talk about your notes for up to three minutes, in the language you like. You can interrupt, and both
+  sides are written down while you speak. If the connection breaks, the app calls back once and carries on.
 - **Class recordings.** Open a recording, pause where you got lost, and hear the next 30 seconds in your language, with
   subtitles. The voice is one of Sarvam's own, so nobody's voice is copied without being asked.
 - **Mock paper** is a timed exam written from the notes: short (20 marks), full (40 marks), entrance style (+4 for a right
@@ -46,6 +48,7 @@ Sarvam's APIs. It is not an official Sarvam product.
 | Video lesson | Working against the live Sarvam API, tried on one Hindi lesson |
 | Class recordings | Working against the live Sarvam API, tried on one ten-second English clip into Hindi. It was ready in 90 seconds |
 | Spoken doubts | Working against the live Sarvam API with synthetic speech: "the learning rate, no sorry, the closed form solution" came out as the question that was meant |
+| Calls with the tutor | Working against the live Sarvam API with synthetic speech, in English and Hindi, for about a minute each. Three of five test calls dropped, most likely because of weak Wi-Fi, so the app now calls back once and carries on. The calling back was tested with a pretend agent. Not yet tried with a real voice |
 | Question from a photo | Working against the live Sarvam API, tried on one printed question. Diagrams are not read |
 | Links | Working. Tried on Wikipedia (English, Hindi, Tamil), arXiv, a DOI link, a Nature paper and six public GitHub links |
 | Viva in 11 languages | Working against the live Sarvam API. Marking was tried with synthetic speech, once or twice per language |
@@ -113,6 +116,7 @@ On any other host: `Dockerfile` builds one container with the site and the API. 
 microphone needs it) and run exactly one copy, because notes live in memory. The container limits each visitor to 60 paid
 requests a minute and everyone together to 1,500 a day. Change that with `REQUESTS_PER_MINUTE` and `REQUESTS_PER_DAY`.
 Dubbing costs ₹40 a minute, so the server cuts each recording itself and allows five clips a day (`CLIPS_PER_DAY`).
+Calls cost ₹3.50 a minute. They end after three minutes, and there are ten a day (`CALLS_PER_DAY`).
 
 ## Architecture
 
@@ -131,6 +135,7 @@ React + Vite ── /api ──> FastAPI
                             ├── Sarvam Prism .......... does the passage support this? is this fact right? marks the viva
                             ├── Saaras ................ exact words of an answer
                             ├── Dictate ............... spoken doubts as clean questions
+                            ├── Voice Agents .......... address for one call; the browser then talks with the agent
                             ├── Content Studio ........ class recordings in another language
                             ├── Bulbul ................ text to speech
                             └── Mayura ................ translates checked answers
@@ -174,6 +179,7 @@ React + Vite ── /api ──> FastAPI
 | Token Factory (`embeddinggemma-2`, an open embedding model) | Finding the right part of long notes, also when a Hindi doubt meets English notes, and spotting reworded repeats in a mock paper |
 | Saaras (`saaras:v4`, `codemix`) | Viva and mock paper answers, where the exact words are marked. Also spoken doubts, if Dictate fails |
 | Dictate | Spoken doubts. It drops "um" and changes of mind, and spells terms as in the notes |
+| Voice Agents | Spoken calls with the tutor, who gets the parts of the notes about the latest question |
 | Content Studio (Dubbing API) | Saying half a minute of a class recording in another Indian language, with subtitles |
 | Bulbul (`bulbul:v4-flash`) | Reading questions, feedback and answers aloud, and narrating lessons |
 | Sarvam Translate (`mayura:v1`) | Doubts, viva and quizzes in other languages, and English parts of Hindi replies |

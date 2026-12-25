@@ -102,6 +102,10 @@ class FakeSarvam:
             raise self.heard
         return Transcript(self.heard, "hi-IN")
 
+    def call_address(self):
+        self.used.append(("call",))
+        return {"url": "wss://calls.example/one", "reference_id": "r1"}
+
     def dub(self, clip, language):
         self.used.append(("dub", clip, language))
         return "job-12345678"

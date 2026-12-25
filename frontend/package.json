@@ -14,6 +14,7 @@
     "@fontsource-variable/figtree": "^5.3.1",
     "@fontsource-variable/newsreader": "^5.3.1",
     "@fontsource/tiro-devanagari-hindi": "^5.3.1",
+    "@sarvam/voice-agents-sdk": "^0.0.42",
     "katex": "^0.19.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

@@ -2,7 +2,8 @@
 FROM node:22-slim AS site
 WORKDIR /site
 COPY frontend/package*.json ./
-RUN npm ci
+# Sarvam's voice SDK lists two sound packages for desktop programs. A browser needs neither, so nothing is compiled here.
+RUN npm ci --ignore-scripts
 COPY frontend/ ./
 RUN npm run build
 

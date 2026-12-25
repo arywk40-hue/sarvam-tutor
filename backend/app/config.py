@@ -42,6 +42,18 @@ class Settings:
     requests_per_day: int = 0     # paid requests for everyone together
     clips_per_day: int = 5        # lecture clips for everyone together: one can cost Rs 20 or a little more. 0 = no limit
 
+    # The agent for spoken conversations. All four are in the Voice Agents part of the Sarvam account, which has keys of its own.
+    # Together they switch calls on.
+    voice_api_key: str = field(default="", repr=False)
+    voice_org_id: str = ""
+    voice_workspace_id: str = ""
+    voice_agent_id: str = ""
+    calls_per_day: int = 10       # calls for everyone together: Rs 3.50 a minute, up to three minutes. 0 = no limit
+
+    @property
+    def calls(self) -> bool:
+        return bool(self.voice_api_key and self.voice_org_id and self.voice_workspace_id and self.voice_agent_id)
+
 
 def load_settings() -> Settings:
     load_dotenv(ROOT / ".env")
@@ -71,4 +83,9 @@ def load_settings() -> Settings:
         requests_per_minute=int(env("REQUESTS_PER_MINUTE") or Settings.requests_per_minute),
         requests_per_day=int(env("REQUESTS_PER_DAY") or Settings.requests_per_day),
         clips_per_day=int(env("CLIPS_PER_DAY") or Settings.clips_per_day),
+        voice_api_key=env("VOICE_API_KEY", "").strip(),
+        voice_org_id=env("VOICE_ORG_ID", "").strip(),
+        voice_workspace_id=env("VOICE_WORKSPACE_ID", "").strip(),
+        voice_agent_id=env("VOICE_AGENT_ID", "").strip(),
+        calls_per_day=int(env("CALLS_PER_DAY") or Settings.calls_per_day),
     )

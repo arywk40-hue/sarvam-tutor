@@ -41,6 +41,7 @@ flowchart LR
         Embed["EmbeddingGemma 2 finds"]
         Voice["Saaras and Dictate hear, Bulbul speaks"]
         More["Mayura translates, Document AI reads scans"]
+        Agent["Voice Agent talks with the student"]
     end
     UI -- "/api" --> API
     API -- "only when signed in" --> Accounts[("Postgres<br/>one private shelf per student")]
@@ -48,7 +49,13 @@ flowchart LR
     API -- "website, paper or GitHub link" --> Web["Public web"]
     Queue --> Write & Check & Embed
     Study --> Voice & More
+    API -- "asks for the address of one call" --> Agent
+    UI <-- "speech, during a call" --> Agent
 ```
+
+A call is the one time the browser talks with Sarvam directly. Our server keeps the key: it checks the daily limit, asks Sarvam
+for the address of a new call, and hands only that address to the page. The page sends the agent the parts of the notes
+that matter most, because the agent cannot search them. Relaying the sound through our server would add delay to every sentence.
 
 ### What happens when a student asks a doubt
 

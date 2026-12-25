@@ -23,6 +23,7 @@ const google = () => (script ??= new Promise<Google>((done, fail) => {
 /** person: undefined while it is not known. onSynced: something may have come from another device. */
 export function useAccount(onSynced: () => void) {
   const [client, setClient] = useState("");
+  const [calls, setCalls] = useState(false);   // whether this server has a spoken tutor
   const [person, setPerson] = useState<Person | null | undefined>(undefined);
   const [trouble, setTrouble] = useState("");
   const told = useRef(onSynced);
@@ -37,7 +38,7 @@ export function useAccount(onSynced: () => void) {
   const syncSoon = useCallback(() => { clearTimeout(timer.current); timer.current = window.setTimeout(() => void syncNow(), 1500); }, [syncNow]);
 
   useEffect(() => {
-    api.me().then(async (me) => { setClient(me.client_id); setPerson(me.person); if (me.person) { await own(me.person); await syncNow(); } }, () => {});
+    api.me().then(async (me) => { setClient(me.client_id); setCalls(me.calls); setPerson(me.person); if (me.person) { await own(me.person); await syncNow(); } }, () => {});
   }, [syncNow]);
   useEffect(() => {   // leaving this tab, or coming back from another device
     const seen = () => void syncNow();
@@ -46,7 +47,7 @@ export function useAccount(onSynced: () => void) {
   }, [syncNow]);
 
   const signIn = async (credential: string) => { const p = await api.signIn(credential), other = await own(p); setPerson(p); await syncNow(); if (other) location.reload(); };
-  return { client, person, trouble, signIn, syncNow, syncSoon };
+  return { client, calls, person, trouble, signIn, syncNow, syncSoon };
 }
 
 export function Account({ account, disabled }: { account: ReturnType<typeof useAccount>; disabled: boolean }) {

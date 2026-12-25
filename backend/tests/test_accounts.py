@@ -59,14 +59,14 @@ def enter(c):
 
 def test_without_a_database_the_app_works_and_offers_no_sign_in():
     c = TestClient(create_app(Settings(google_client_id="only this"), FakeSarvam()))
-    assert c.get("/api/me").json() == {"client_id": "", "person": None}
+    assert c.get("/api/me").json() == {"client_id": "", "calls": False, "person": None}
     assert c.post("/api/sign-in", json={"credential": GOOD}).status_code == 404
     assert c.get("/api/saved").status_code == 401
 
 
 def test_signing_in_and_out(server):
     c = server()
-    assert c.get("/api/me").json() == {"client_id": "client", "person": None}
+    assert c.get("/api/me").json() == {"client_id": "client", "calls": False, "person": None}
     cookie = enter(c).headers["set-cookie"]
     assert "HttpOnly" in cookie and "SameSite=lax" in cookie and "Path=/api" in cookie
     assert c.get("/api/me").json()["person"]["name"] == "Asha"

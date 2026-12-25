@@ -98,7 +98,7 @@ const clip = async (path: string) => (await request(path)).blob();
 const byKey = (key: string, at?: number) => `/saved/${encodeURIComponent(key)}${at === undefined ? "" : `?at=${at}`}`;
 
 export const api = {
-  me: () => call<{ client_id: string; person: Person | null }>("/me"),
+  me: () => call<{ client_id: string; calls: boolean; person: Person | null }>("/me"),
   signIn: (credential: string) => post<Person>("/sign-in", { credential }),
   signOut: async () => { await request("/sign-out", { method: "POST" }); },
   deleteMe: async () => { await request("/me", { method: "DELETE" }); },
@@ -119,6 +119,7 @@ export const api = {
 
   transcribe: (doc: string, audio: Blob, signal: AbortSignal) => send<Answer>(`/documents/${doc}/transcribe`, "audio", audio, "doubt", signal),
   dictate: (doc: string, audio: Blob, signal: AbortSignal) => send<Answer>(`/documents/${doc}/dictate`, "audio", audio, "doubt", signal),
+  callNotes: (doc: string, about: string) => post<{ notes: string }>(`/documents/${doc}/call`, { about }),
   readPhoto: (doc: string, photo: Blob, language: Language) => {
     const body = new FormData();
     body.append("file", photo, "question.jpg"); body.append("language", language);

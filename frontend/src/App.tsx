@@ -172,7 +172,7 @@ export function App() {
                 {news && <p className="next" role="status">{news} <button className="quiet" onClick={() => setNews("")}>OK</button></p>}
                 {doc.note && <p className="next">{doc.note}</p>}
                 {/* Modes stay mounted, so switching between them keeps the conversation. */}
-                <div className="mode" hidden={mode !== "doubts"}><Doubts key={chat.id} doc={doc.id} language={language} active={mode === "doubts"} chat={chat} chats={chats} onSaved={changed} onNew={() => talk(newChat(doc))} onOpen={(c) => void openChat(c)} onRemove={dropChat} /></div>
+                <div className="mode" hidden={mode !== "doubts"}><Doubts key={chat.id} calls={account.calls} doc={doc.id} language={language} active={mode === "doubts"} chat={chat} chats={chats} onSaved={changed} onNew={() => talk(newChat(doc))} onOpen={(c) => void openChat(c)} onRemove={dropChat} /></div>
                 <div className="mode" hidden={mode !== "lesson"}><LessonView key={doc.id} doc={doc.id} language={language} active={mode === "lesson"} saved={session.lesson} onPractise={practisePage} /></div>
                 <div className="mode" hidden={mode !== "viva"}><Viva key={doc.id} doc={doc.id} language={language} active={mode === "viva"} practise={practise} saved={session.viva} onScored={scored} /></div>
                 <div className="mode" hidden={mode !== "quiz"}><Quiz key={doc.id} doc={doc.id} count={doc.pages} language={language} saved={session.quiz} onScored={scored} /></div>
