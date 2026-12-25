@@ -50,6 +50,6 @@ def cost(method: str, path: str) -> int:
         return SUMMARY_COST
     if path.endswith("/papers"):
         return PAPER_COST
-    if path.endswith(("/start", "/again")) or ("/quiz/" in path and path.endswith("/answer")):
+    if path.endswith(("/start", "/again", "/read")) or ("/quiz/" in path and path.endswith("/answer")):
         return 0
     return int(method == "POST" or path.endswith(("/speech", "/text")))

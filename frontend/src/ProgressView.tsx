@@ -36,7 +36,7 @@ export function ProgressView({ doc, earlier, onPractise }: { doc: string; earlie
             );
           })}
         </ul>
-        <p className="cite">From your viva, quiz and mock paper answers on these notes. Kept in this browser until you change or forget your notes.</p>
+        <p className="cite">From your viva, quiz and mock paper answers on these notes. Kept in this browser until you forget these notes.</p>
       </div>
     </div>
   );

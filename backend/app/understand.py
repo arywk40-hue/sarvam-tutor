@@ -63,7 +63,8 @@ Fill in:
   "why" and "how" that has nothing to do with the notes, and every request about the last answer, such as "simpler" or "example".
   "overview": it is about the notes, lecture, chapter, topic or page as a whole and names no particular subject: what is
   being taught, a summary, the important points or questions, what to study, "explain everything", "I understand nothing".
-  "small_talk": greetings, thanks, jokes, worries and feelings.
+  "small_talk": greetings, thanks, jokes, worries and feelings. Also a question about this chat itself, such as "what did I
+  ask first?" or "what have we covered?": answer it in reply, only from the last messages.
   "about_the_app": what this app can do, or a request to be quizzed or tested.
   "live_news": only things that change every day: today's news, scores, weather, prices.
   "unclear": the message points at something ("the other one", "does that hold?") and there are no last messages to tell what.
@@ -118,7 +119,7 @@ def wants_teaching(sarvam: Sarvam, message: str) -> bool:
     """A second opinion before a message is treated as small talk, so that a real question is never brushed aside."""
     picked = sarvam.choose({"message": message}, {"kind": ("What is this message from a student?", {
         "teach": "It names a subject, fact, word or method and asks about it, so it can be answered with general knowledge.",
-        "talk": "A greeting, thanks, a feeling, a joke, a request about the app, or a request to be tested.",
+        "talk": "A greeting, thanks, a feeling, a joke, a request about the app, a question about what was said earlier in this chat, or a request to be tested.",
         "today": "It asks about something that changes every day, such as today's weather, news, scores or prices.",
         "unclear": "It names no subject, so nobody could tell what it is about."})})["kind"]
     return picked["teach"] >= 0.5
@@ -144,7 +145,8 @@ def outline(notes: Notes) -> str:
 
 def understand(sarvam: Sarvam, notes: Notes, message: str, earlier: list[tuple[str, str]]) -> Meaning:
     """If the reply is unusable, the message is taken as it is, so understanding can only help."""
-    before = "\n".join(f"Student: {q}\nTutor: {a[:500]}" for q, a in earlier[-3:])
+    recent = len(earlier) - 3  # the older part of a chat is there to be referred to, so its answers are cut shorter
+    before = "\n".join(f"Student: {q}\nTutor: {a[:500 if i >= recent else 160]}" for i, (q, a) in enumerate(earlier))
     user = (f"<outline of the notes>\n{outline(notes)}\n</outline of the notes>\n\n<last messages>\n{before or 'none'}\n</last messages>\n\n"
             f"The notes have {len(notes.pages)} pages.\n\nThe student's message: \"{message}\"\n\nWork out what this message means. Write reply in the language of the message.")
 

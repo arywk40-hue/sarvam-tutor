@@ -4,7 +4,8 @@ A study app for your own lecture notes. Upload a typed or scanned PDF, or paste 
 GitHub repo, then:
 
 - **Ask a doubt**, typed or spoken, in 11 Indian languages, English included, or a mix. Ask in your own words: "what is my professor trying
-  to teach", "page 2 samjhao" and "simpler please" all work. It is one continuous chat, with headings,
+  to teach", "page 2 samjhao" and "simpler please" all work. It is one continuous chat that remembers what you
+  discussed. Past chats are saved in your browser, and you can reopen one or start a new one. Answers have headings,
   steps and formulas drawn like in a textbook. The answer comes from your notes first, with a link to the page.
   Background that the notes leave out is marked "Not in your notes". Choose a brief or detailed answer, and read it or
   hear it in 11 Indian languages, English included. If the notes don't cover a question at all, the
@@ -153,7 +154,8 @@ React + Vite ── /api ──> FastAPI
   Prism has no clear favourite, the point is shown as "Couldn't judge" and left out of the score.
 - `backend/app/store.py` keeps everything in memory. It is gone when the server restarts.
 - `frontend/src/cards.ts` and `Revise.tsx` keep every answered question for revision. Mistakes are due at once, right answers after 1, 3, 7, 16 and 35 days. This runs in the browser and makes no Sarvam calls. Mistakes can be printed.
-- `frontend/src/memory.ts` remembers the notes in the student's browser. A refresh brings back the work, even a running mock paper. After a server restart the notes are added again and the progress is kept.
+- `frontend/src/memory.ts` remembers the notes in the student's browser. A refresh brings back the work, even a running mock paper. After a server restart the notes are added again and the progress is kept, and text read from a scan is not paid for twice.
+- `frontend/src/chats.ts` saves each chat in the browser. A student can reopen a past chat with its notes or start a new one. The start and the latest part of the open chat go with each question, so "but why?" is understood.
 
 ## Sarvam products used
 
@@ -248,8 +250,9 @@ the live API. Everyone asks one doubt at the same moment, on an 8-core laptop:
 - Recording needs `localhost` or an `https` address. Browsers block the microphone on plain `http` sites.
 - There are no accounts. Anyone who has a document's random ID can open it until the server restarts.
 - Revision notes on long PDFs are written from an even sample of the pages, and the app says how many.
-- The browser keeps a copy of the PDF. On a shared computer, use Change notes, then Forget these notes and my progress.
-- After a server restart, earlier questions, answers and an unfinished mock paper are lost, and scanned pages must be read again.
+- The browser keeps a copy of the PDF. On a shared computer, use Change notes, then Forget these notes, chats and progress.
+- After a server restart, earlier viva and quiz questions and an unfinished mock paper are lost. Chats are kept.
+- Chats stay in one browser and do not move to another device. The last 60 chats and the last 8 sets of notes are kept.
 
 ## AI assistance
 

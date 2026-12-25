@@ -7,6 +7,7 @@ from typing import Annotated
 
 from anyio import to_thread
 from fastapi import FastAPI, Form, Request, Response, UploadFile
+from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
@@ -18,13 +19,13 @@ from app.limits import Limits, cost
 from app.lesson import topics, write_lesson
 from app.llm import Language, translate_all
 from app.paper import SCHEMES, Length, Scheme, again, cover, hand_in, start, write_paper
-from app.pdf import MAX_SCAN_PAGES, Block, Page, extract_pages, photo_to_pdf, scan_subset
+from app.pdf import MAX_SCAN_PAGES, BBox, Block, Page, extract_pages, photo_to_pdf, scan_subset
 from app.quiz import write_quiz
 from app.sarvam import LANGUAGES, Sarvam, SarvamClient, Transcript
 from app.store import Document, DoubtTurn, QuizTurn, Store, VivaTurn, new_id, mcq_result, public_mcq, public_question, report, session, turn
 from app.search import Notes
 from app.summary import write_summary
-from app.tutor import Mode, answer_doubt, translate_answer
+from app.tutor import Doubt, Mode, Statement, answer_doubt, translate_answer
 from app.viva import grade_answer, write_follow_up, write_question
 from app.web import read_link
 
@@ -44,9 +45,33 @@ class AskIn(LanguageIn):
     page: int | None = None  # practise one page again, from the progress report
 
 
+class Said(BaseModel):
+    """One question of a chat and the answer it got."""
+    question: Annotated[str, Field(min_length=1, max_length=1000)]
+    answer: Annotated[str, Field(max_length=2000)]
+
+    def doubt(self) -> Doubt:
+        return Doubt(question=self.question, language="en", found=True, statements=[Statement(text=self.answer, origin="chat")])
+
+
+class ReadBlock(BaseModel):
+    text: Annotated[str, Field(max_length=8000)]
+    bbox: BBox
+
+
+class ReadPage(BaseModel):
+    number: int
+    blocks: Annotated[list[ReadBlock], Field(max_length=400)]
+
+
+class ReadIn(BaseModel):
+    pages: Annotated[list[ReadPage], Field(max_length=300)]
+
+
 class DoubtIn(LanguageIn):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=1000)]
     mode: Mode = "brief"
+    earlier: Annotated[list[Said], Field(max_length=8)] | None = None  # this chat so far. The browser keeps chats, so it knows best.
 
 
 class LessonIn(LanguageIn):
@@ -150,6 +175,26 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None) -
         doc.notes = doc.notes or Notes(sarvam, w.pages)
         return describe(doc)
 
+    def put_text(doc: Document, read: dict[int, tuple[Block, ...]]) -> None:
+        """Give scanned pages their text."""
+        doc.pages = [Page(p.number, read[p.number]) if p.scanned and p.number in read else p for p in doc.pages]
+        doc.read |= read.keys()
+        doc.notes = Notes(sarvam, doc.pages)
+
+    @app.get("/api/documents/{doc_id}/read")
+    def get_read(doc_id: str) -> dict:
+        """What was read from scanned pages. The browser keeps it, so nobody pays to read the same pages twice."""
+        doc = store.get(doc_id)
+        return {"pages": [{"number": p.number, "blocks": [{"text": b.text, "bbox": b.bbox} for b in p.blocks]} for p in doc.pages if p.number in doc.read]}
+
+    @app.post("/api/documents/{doc_id}/read")
+    def put_read(doc_id: str, body: ReadIn) -> dict:
+        doc = store.get(doc_id)
+        waiting = {p.number for p in doc.pages if p.scanned}
+        if read := {p.number: tuple(Block(b.text, b.bbox) for b in p.blocks) for p in body.pages if p.number in waiting}:
+            put_text(doc, read)
+        return describe(doc)
+
     @app.post("/api/documents/{doc_id}/scan")
     def scan(doc_id: str, body: LanguageIn) -> dict:
         """Read up to 20 scanned pages. A separate step, because it is billed per page."""
@@ -165,8 +210,7 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None) -
                 found.setdefault(numbers[b.page - 1], []).append(
                     Block(plain(" ".join(b.text.split())), (x0 * w, y0 * h, x1 * w, y1 * h)))
             # Pages that were sent are done, even if nothing was on them: they are not billed twice.
-            doc.pages = [Page(p.number, tuple(found.get(p.number, ()))) if p.number in numbers else p for p in doc.pages]
-            doc.notes = Notes(sarvam, doc.pages)
+            put_text(doc, {n: tuple(found.get(n, ())) for n in numbers})
         if not any(p.blocks for p in doc.pages):
             raise AppError(422, "no_text", "No text could be read from this scan. Try a clearer copy.")
         return describe(doc)
@@ -237,10 +281,18 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None) -
     def ask_doubt(doc_id: str, body: DoubtIn) -> dict:
         doc = store.get(doc_id)
         doubt = answer_doubt(sarvam, doc.notes or Notes(sarvam, doc.pages), body.question, body.language,
-                             [t.doubt for t in list(doc.doubts.values())], body.mode)
+                             [t.doubt for t in list(doc.doubts.values())] if body.earlier is None else [s.doubt() for s in body.earlier], body.mode)
         did = new_id()
         doc.doubts[did] = DoubtTurn(doubt)
         return {"id": did, **doubt.model_dump()}
+
+    @app.put("/api/documents/{doc_id}/doubts/{doubt_id}", status_code=204)
+    def put_doubt(doc_id: str, doubt_id: Annotated[str, PathParam(pattern=OLD_ID)], doubt: Doubt) -> None:
+        """An answer from a chat that the browser kept, so that it can be heard and translated again. It never replaces one."""
+        # Hearing and translating are paid by length, so this must not be a way to send in a book.
+        if len(doubt.statements) > 20 or sum(len(s.text) + len(s.heading) for s in doubt.statements) > 8000 or len(doubt.model_dump_json()) > 80_000:
+            raise AppError(422, "too_long", "This answer is too long to bring back.")
+        store.get(doc_id).doubts.setdefault(doubt_id, DoubtTurn(doubt))
 
     def doubt_texts(doc: Document, doubt_id: str, language: str) -> dict[str, list[str]]:
         t = turn(doc.doubts, doubt_id)

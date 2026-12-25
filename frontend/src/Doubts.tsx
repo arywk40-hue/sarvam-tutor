@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, type Depth, type Doubt, type Language } from "./api";
+import { Chats } from "./PastChats";
+import { saveTurn, talkOf, type Chat } from "./chats";
 import { Listen } from "./Listen";
 import { shrink } from "./photo";
 import { Recorder } from "./Recorder";
@@ -18,7 +20,11 @@ const cited = (d: Doubt | undefined): Shown | null => {
   return s ? { page: s.page!, boxes: s.boxes } : null;
 };
 
-export function Doubts({ doc, language, active, saved }: { doc: string; language: Language; active: boolean; saved: Doubt[] }) {
+export function Doubts({ doc, language, active, chat, chats, onSaved, onNew, onOpen, onRemove }: {
+  doc: string; language: Language; active: boolean; chat: Chat; chats: Chat[]; onSaved: () => void; onNew: () => void; onOpen: (c: Chat) => void; onRemove: (c: Chat) => void;
+}) {
+  const saved = chat.turns;
+  const [listed, setListed] = useState(false);
   const [text, setText] = useState("");
   const [depth, setDepth] = useState<Depth>("brief");
   const [turns, setTurns] = useState<Doubt[]>(saved);
@@ -50,7 +56,8 @@ export function Doubts({ doc, language, active, saved }: { doc: string; language
     if (question === text) setText("");
     setChecked(true); setWaiting(q);
     void asking.run("ask", async () => {
-      const turn = await api.doubt(doc, q, language, depth);
+      const turn = await api.doubt(doc, q, language, depth, talkOf(turns));
+      void saveTurn(chat, turn).then(onSaved);
       setTurns((all) => [...all, turn]);
       setWaiting(null);
       const at = cited(turn);
@@ -69,6 +76,10 @@ export function Doubts({ doc, language, active, saved }: { doc: string; language
   return (
     <div className={shown ? "panel chat open" : "panel chat"}>
       <section className="talk" aria-label="Chat about your notes">
+        <div className="chat-top">
+          {chats.length > 0 && <button className="tool" aria-expanded={listed} onClick={() => setListed(!listed)}>Past chats</button>}
+          {count > 0 && <button className="tool" onClick={onNew}>New chat</button>}
+        </div>
         <div className="thread" ref={thread} role="log" aria-live="polite">
           {!count && (
             <div className="hello">
@@ -115,6 +126,12 @@ export function Doubts({ doc, language, active, saved }: { doc: string; language
           </div>
         </form>
       </section>
+      {listed && (
+        <div className="drawer" role="dialog" aria-label="Past chats" onKeyDown={(e) => { if (e.key === "Escape") setListed(false); }}>
+          <div className="drawer-top"><h2>Past chats</h2><button className="quiet" autoFocus onClick={() => setListed(false)}>Close</button></div>
+          <Chats chats={chats} open={chat.id} onOpen={(c) => { setListed(false); if (c.id !== chat.id) onOpen(c); }} onRemove={onRemove} />
+        </div>
+      )}
       {shown && (
         <aside className="source" aria-label="Page from your notes">
           <button className="quiet" onClick={() => { closed.current = true; setShown(null); }}>Close</button>

@@ -1,5 +1,6 @@
 export type Language = "en" | "hi" | "bn" | "gu" | "kn" | "ml" | "mr" | "od" | "pa" | "ta" | "te";
 export interface Doc { id: string; name: string; pages: number; pages_with_text: number; scanned_pages: number; url: string; note: string }
+export interface ReadPage { number: number; blocks: { text: string; bbox: number[] }[] }
 export interface Range { first: number; last: number }
 export interface Cited { page: number; quote: string; boxes: number[][] }
 export interface Question { id: string; page: number; topic: string; question: string; language: Language; follow_up: boolean }
@@ -51,13 +52,15 @@ export async function readError(r: Response): Promise<ApiError> {
 }
 
 /** Set by memory.ts: adds notes back that the server has lost. False when this browser has no copy. */
-export const lost = { recover: async (_doc: string) => false };
+export const lost = { recover: async (_doc: string) => false, answer: async (_doc: string, _id: string) => false };
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   try { return await once(path, init); }
   catch (e) {
-    const doc = /^\/documents\/([0-9a-f]{32})/.exec(path)?.[1];
-    if (!doc || init?.method === "DELETE" || !(e instanceof ApiError) || e.code !== "notes_gone" || !(await lost.recover(doc))) throw e;
+    const [, doc, id] = /^\/documents\/([0-9a-f]{32})(?:\/doubts\/([0-9a-f]{32})\/)?/.exec(path) ?? [];
+    if (!doc || init?.method === "DELETE" || !(e instanceof ApiError)) throw e;
+    if (e.code === "notes_gone" ? !(await lost.recover(doc)) : e.code !== "not_found" || !id) throw e;
+    if (id && !(await lost.answer(doc, id)) && e.code === "not_found") throw e;
     return once(path, init);
   }
 }
@@ -96,6 +99,8 @@ export const api = {
   awake: () => call<unknown>("/health"),
   scan: (doc: string, language: Language) => post<Doc>(`/documents/${doc}/scan`, { language }),
   session: (doc: string) => call<Session>(`/documents/${doc}/session`),
+  read: (doc: string) => call<{ pages: ReadPage[] }>(`/documents/${doc}/read`),
+  putRead: (doc: string, pages: ReadPage[]) => post<Doc>(`/documents/${doc}/read`, { pages }),
   remove: async (doc: string) => { await request(`/documents/${doc}`, { method: "DELETE" }); },
   file: (doc: string) => clip(`/documents/${doc}/file`),
 
@@ -105,7 +110,8 @@ export const api = {
     body.append("file", photo, "question.jpg"); body.append("language", language);
     return call<{ text: string }>(`/documents/${doc}/read-photo`, { method: "POST", body });
   },
-  doubt: (doc: string, question: string, language: Language, mode: Depth) => post<Doubt>(`/documents/${doc}/doubts`, { question, language, mode }),
+  doubt: (doc: string, question: string, language: Language, mode: Depth, earlier: { question: string; answer: string }[]) => post<Doubt>(`/documents/${doc}/doubts`, { question, language, mode, earlier }),
+  putDoubt: async (doc: string, { id, ...doubt }: Doubt) => { await request(`/documents/${doc}/doubts/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doubt) }); },
   doubtText: (doc: string, id: string, language: string) => call<{ texts: string[]; headings: string[] }>(`/documents/${doc}/doubts/${id}/text?language=${language}`),
   doubtSpeech: (doc: string, id: string, language: string) => clip(`/documents/${doc}/doubts/${id}/speech?language=${language}`),
 

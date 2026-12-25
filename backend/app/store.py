@@ -45,6 +45,7 @@ class Document:
     pages: list[Page]
     url: str = ""   # where it came from, for notes added by link
     note: str = ""  # something the student should know about that link
+    read: set[int] = field(default_factory=set)  # scanned pages whose text was read
     viva: dict[str, VivaTurn] = field(default_factory=dict)
     quiz: dict[str, QuizTurn] = field(default_factory=dict)
     doubts: dict[str, DoubtTurn] = field(default_factory=dict)

@@ -233,7 +233,7 @@ def translated(sarvam: Sarvam, texts: list[str], heads: list[str], language: Lan
 
 def answer_doubt(sarvam: Sarvam, notes: Notes, question: str, language: Language, earlier: list[Doubt],
                  mode: Mode = "brief") -> Doubt:
-    before = [(d.question, " ".join(s.text for s in d.statements)) for d in earlier[-3:]]
+    before = [(d.question, " ".join(s.text for s in d.statements)) for d in earlier[-8:]]
     meant = understand(sarvam, notes, question, before)
     language = answer_language(meant, language)
     mode = "detailed" if meant.detail else mode
