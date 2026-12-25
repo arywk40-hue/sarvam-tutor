@@ -108,13 +108,21 @@ def check_text(texts: list[str]) -> None:
         raise Rejected("Write plain text without HTML tags.")
 
 
+# Mayura keeps English words in English, and sometimes writes these Hindi ones in English letters too (seen live).
+STRAY = {"tab": "तब", "jab": "जब"}
+
+
+def hindi_words(text: str) -> str:
+    return re.sub(r"\b(tab|jab)\b(?=[^.!?\u0964]*[\u0900-\u097f])", lambda m: STRAY[m[1].lower()], text, flags=re.IGNORECASE)
+
+
 def in_language(sarvam: Sarvam, texts: list[str], language: Language) -> list[str]:
     """105B often slips back into English for some or all of a Hindi reply. Those parts are translated, not thrown away."""
     def fix(text: str) -> str:
         # A short item may be only a technical term, such as "learning rate", which stays in English.
         if language == "en" or DEVANAGARI.search(text) or len(text.split()) <= 3:
             return text.strip()
-        return sarvam.translate(text, "en-IN", "hi-IN").strip()
+        return hindi_words(sarvam.translate(text, "en-IN", "hi-IN").strip())
     if language not in LANGUAGE_RULE:
         return translate_all(sarvam, texts, language)
     return [fix(t) for t in texts]

@@ -5,6 +5,7 @@ import random
 import pytest
 
 from app.lesson import topics
+from app.llm import hindi_words
 from app.pdf import Block, Page
 from app.quiz import write_mcq
 from app.search import Notes
@@ -44,3 +45,8 @@ def test_nothing_is_asked_about_a_cover_with_contents():
 
 def test_the_name_of_the_document_is_not_a_topic():
     assert topics(Notes(FakeSarvam(), [COVER, page(2, "Gradient descent", BODY)])) == ["Gradient descent"]
+
+
+def test_hindi_words_in_english_letters_are_put_right():
+    assert hindi_words("Overfitting tab होता है jab model noise सीखे।") == "Overfitting तब होता है जब model noise सीखे।"
+    assert hindi_words("Open a new tab") == "Open a new tab" and hindi_words("table और tabs") == "table और tabs"
