@@ -46,7 +46,7 @@ export class ApiError extends Error {
 export async function readError(r: Response): Promise<ApiError> {
   const body = await r.json().catch(() => null) as { error?: { code: string; message: string } } | null;
   if (body?.error) return new ApiError(body.error.code, body.error.message);
-  return new ApiError("server", "The server is not responding. Check that the backend is running, then try again.");
+  return new ApiError("server", "The app is restarting. Wait a minute, then try again.");
 }
 
 /** Set by memory.ts: adds notes back that the server has lost. False when this browser has no copy. */
@@ -61,12 +61,19 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
   }
 }
 
+/** Waits in milliseconds. The host answers 502 or 503 for up to a minute while it starts the app or puts a new version live. */
+export const waits = [1500, 3000, 5000, 8000, 12000, 15000];
+
 async function once(path: string, init?: RequestInit): Promise<Response> {
-  let r: Response;
-  try { r = await fetch(`/api${path}`, init); }
-  catch { throw new ApiError("offline", "The server could not be reached. Check your connection and try again."); }
-  if (!r.ok) throw await readError(r);
-  return r;
+  for (let n = 0; ; n++) {
+    let r: Response;
+    try { r = await fetch(`/api${path}`, init); }
+    catch { throw new ApiError("offline", "The server could not be reached. Check your connection and try again."); }
+    if (r.ok) return r;
+    const e = await readError(r);   // an error of our own has a code. Without one, the host answered and the app never saw the request.
+    if (e.code !== "server" || ![502, 503].includes(r.status) || n >= waits.length || init?.signal?.aborted) throw e;
+    await new Promise((done) => setTimeout(done, waits[n]));
+  }
 }
 const call = async <T>(path: string, init?: RequestInit) => (await request(path, init)).json() as Promise<T>;
 const post = <T>(path: string, body: object = {}, signal?: AbortSignal) => call<T>(path, {
