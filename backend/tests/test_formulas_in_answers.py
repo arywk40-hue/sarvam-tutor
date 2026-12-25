@@ -104,6 +104,7 @@ def test_words_keep_their_page_when_only_the_formula_is_new(formula_is_right):
     (r"w_{t+1} = w_t - \alpha \frac{\partial L}{\partial w} \bigg|_{w_t}", r"w_{t+1} = w_t - \alpha \frac{\partial L}{\partial w} \bigg|_{w_t}"),
     (r"\alpha \frac{\partial L}{\\partial w}", r"\alpha \frac{\partial L}{\partial w}"),
     (r"\begin{matrix} a \\ab \end{matrix}", r"\begin{matrix} a \\ab \end{matrix}"),
+    ("w^* = (X^T X)^-1 X^T y", "w^* = (X^T X)^{-1} X^T y"),
     ("f(x)/(2)", "f(x)/(2)")])
 def test_half_written_formulas_are_completed(written, drawn):
     assert tidy(written) == drawn and tidy(drawn) == drawn

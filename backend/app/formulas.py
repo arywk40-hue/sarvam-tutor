@@ -109,6 +109,7 @@ def tidy(latex: str) -> str:
     out = re.sub(r"\\(?:text|mathrm|operatorname|mathbf|begin|end)\{[^{}]*\}", keep, out)
     out = BARE.sub(r"\\\1 ", out)
     out = re.sub(rf"\\sqrt\s*{INNER}", r"\\sqrt{\1}", out)
+    out = re.sub(r"([_^])\s*-\s*(\d+|[a-zA-Z])", r"\1{-\2}", out)  # ^-1 would raise only the minus sign
     out = re.sub(rf"([_^])\s*{INNER}", r"\1{\2}", out)
     out = re.sub(rf"(?<![\w}}\\]){INNER}\s*/\s*{INNER}", r"\\frac{\1}{\2}", out) if "/" in out else out
     out = re.sub(rf"_(?:\{{\s*{NAMES}\s*\}}|{NAMES}(?![a-zA-Z]))", lambda m: f"_{{\\text{{{m[1] or m[2]}}}}}", out)
