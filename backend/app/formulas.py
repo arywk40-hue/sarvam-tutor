@@ -55,3 +55,80 @@ def plain(text: str) -> str:
     text = re.sub(r"\\([a-zA-Z]+)", r"\1", text)  # an unknown command keeps its name
     text = text.replace("{", "").replace("}", "").replace("\\", "").replace("\u0001", "{").replace("\u0002", "}")
     return re.sub(r"\s+([,.)])", r"\1", " ".join(text.split()))
+
+
+# --- Formulas in answers. The tutor writes LaTeX, and the browser draws it like a textbook. ---
+
+MATH = re.compile(r"(?<![\\$])\$(?![\s$])([^$\n]{1,300}?)(?<!\s)\$(?![\d$])")  # $x_i$, but not "$5 and $10"
+BOLD = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*")
+# One backslash before these is a LaTeX command that lost its second backslash in JSON. "\n", "\t", "\f", "\b", "\r" and "\u" are
+# valid JSON as well, so "\frac" would silently become a form feed and "rac".
+COMMANDS = ("frac text times theta tau tan tanh to top tilde triangle nabla neq ne nu neg not notin beta bar bf big Big bigg Bigg begin binom boxed "
+            "bmod boldsymbol rho right rightarrow Rightarrow rangle rceil rfloor forall flat underline underbrace uparrow cup cap").split()
+LOST = re.compile(rf"(?<!\\)((?:\\\\)*)\\(?=(?:{'|'.join(sorted(COMMANDS, key=len, reverse=True))})(?![a-z])|[^\"\\/bfnrtu]|u(?![0-9a-fA-F]{{4}}))")
+
+
+def mend(raw: str) -> str:
+    """JSON in which LaTeX backslashes were not doubled, made readable."""
+    return LOST.sub(lambda m: m[1] + "\\\\", raw) if "\\" in raw else raw
+
+
+def sane(latex: str) -> str:
+    """The formula without its dollar signs, or nothing if it is broken."""
+    latex = re.sub(r"^\s*(?:\$\$?|\\\[|\\\()|(?:\$\$?|\\\]|\\\))\s*$", "", latex).strip()
+    bare = re.sub(r"\\[{}]", "", latex)
+    depth = 0
+    for c in bare:
+        depth += (c == "{") - (c == "}")
+        if depth < 0:
+            return ""
+    return "" if depth or "$" in latex or latex.count(r"\left") != latex.count(r"\right") - latex.count(r"\rightarrow") else latex
+
+
+TERM = r"((?:\\[a-zA-Z]+|[A-Za-z0-9]+)(?:_(?:\w|\{[^{}]*\}))?)"
+RELATION = re.compile(r"[=<>]|\\(?:leq?|geq?|neq?|approx|propto|equiv|to|rightarrow|sim)(?![a-z])")
+
+
+def tidy(latex: str) -> str:
+    """The way a textbook prints it: \\text{eta} is a Greek letter, and 1/R_1 is a fraction."""
+    return re.sub(r"\\(?:text|mathrm)\{\s*([a-zA-Z]+)\s*\}", lambda m: "\\" + m[1] + " " if m[1] in GREEK.values() else m[0], latex)
+
+
+def display(text: str, formula: str) -> tuple[str, str]:
+    """A statement and the formula under it, without showing the same thing twice."""
+    text, formula = MATH.sub(lambda m: f"${tidy(m[1]).strip()}$", text), tidy(sane(formula)).strip()
+    text = re.sub(r"\$\s+(?=[.,;:?!](?:\s|$))", "$", text)
+    if not RELATION.search(formula):  # one symbol, or words, does not deserve a line of its own
+        return text, ""
+    same = lambda a, b: re.sub(r"[\s.,{}]", "", a) == re.sub(r"[\s.,{}]", "", b)  # noqa: E731
+    twice = [m for m in MATH.finditer(text) if same(m[1], formula)]
+    formula = re.sub(rf"(?<![\w}}\\]){TERM}\s*/\s*{TERM}(?![\w{{^(])", r"\\frac{\1}{\2}", formula)
+    if twice:
+        end = twice[-1]
+        if len(twice) == 1 and not text[end.end():].strip(" .:") and len(text[:end.start()].split()) > 2:
+            return text[:end.start()].rstrip(" :,") + ":", formula
+        return text, ""
+    return text, formula
+
+
+def readable(text: str) -> str:
+    """The same text with plain symbols, for the checking model and for translation."""
+    return BOLD.sub(r"\1", MATH.sub(lambda m: plain(m[1]), text))
+
+
+GREEK = dict(zip("αβγδεζηθκλμνξπρστφχψωΔΣΩ", "alpha beta gamma delta epsilon zeta eta theta kappa lambda mu nu xi pi rho sigma tau phi chi psi omega delta sigma omega".split(), strict=True))
+SAID = [(r"∑\(([^()]*?)=([^()]*?) to ([^()]*?)\)", r" the sum from \1 equals \2 to \3 of "), (r"\^\(?[*]\)?", " star "), (r"\^\(?[T⊤]\)?(?![a-z])", " transpose "),
+        (r"\^\(?-1\)?|⁻¹", " inverse "), (r"\^2|²", " squared "), (r"\^3|³", " cubed "), (r"\^", " to the power "), ("_", " "), ("=", " equals "),
+        (r"\+", " plus "), (r"(?<=[\w)\s])-(?=[\w(\s])", " minus "), ("−", " minus "), ("/", " over "), ("√", " the square root of "), ("[×·]", " times "),
+        ("≤", " is at most "), ("≥", " is at least "), ("<", " is less than "), (">", " is greater than "), ("≠", " is not equal to "), ("≈", " is about "),
+        ("∂", " d "), ("∑", " the sum of "), ("∇", " the gradient of "), ("→", " goes to "), ("∞", " infinity "), ("[‖|(){}\\[\\]]", " ")]
+
+
+def spoken(text: str) -> str:
+    """The text as a teacher would read it aloud: $w^*$ is "w star"."""
+    def say(m: re.Match) -> str:
+        t = re.sub(r"(?<=\d)\s*Ω", " ohms", plain(m[1]))
+        for pattern, words in SAID:
+            t = re.sub(pattern, words, t)
+        return " ".join("".join(f" {GREEK[c]} " if c in GREEK else c for c in t).split())
+    return BOLD.sub(r"\1", MATH.sub(say, text))

@@ -4,7 +4,8 @@ A study app for your own lecture notes. Upload a typed or scanned PDF, or paste 
 GitHub repo, then:
 
 - **Ask a doubt**, typed or spoken, in 11 Indian languages, English included, or a mix. Ask in your own words: "what is my professor trying
-  to teach", "page 2 samjhao" and "simpler please" all work. The answer comes from your notes first, with a link to the page.
+  to teach", "page 2 samjhao" and "simpler please" all work. It is one continuous chat, with headings,
+  steps and formulas drawn like in a textbook. The answer comes from your notes first, with a link to the page.
   Background that the notes leave out is marked "Not in your notes". Choose a brief or detailed answer, and read it or
   hear it in 11 Indian languages, English included. If the notes don't cover a question at all, the
   app says so and answers from general knowledge.
@@ -141,6 +142,8 @@ React + Vite ── /api ──> FastAPI
 - `backend/app/understand.py` reads each doubt before anything is searched. Sarvam 105B sees the message, an outline of the notes
   and the last doubts, and returns a clear question, whether it is about one thing or the whole lecture, the page it names, and
   the language. If that reply is unusable, the doubt is used as typed.
+- `backend/app/formulas.py` keeps three forms of every formula: LaTeX, which KaTeX draws in the browser, plain symbols for
+  Prism and translation, and words for speech. A formula that cannot be drawn is shown in plain characters.
 - `backend/app/search.py` picks the 8 best parts of long notes for a doubt. It merges BM25 keyword ranking with embedding
   ranking (reciprocal rank fusion) and always keeps a part whose heading the student names. If embeddings fail, keywords
   still work.

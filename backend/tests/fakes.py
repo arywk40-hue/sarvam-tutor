@@ -96,7 +96,7 @@ class FakeSarvam:
             raise self.heard
         return Transcript(self.heard, "hi-IN")
 
-    def speak(self, text, language):
+    def speak(self, text, language, lesson=False):
         self.used.append(("speak", text, language))
         return b"mp3"
 

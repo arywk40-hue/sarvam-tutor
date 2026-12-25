@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from app.config import ROOT, Settings, load_settings
 from app.errors import AppError
-from app.formulas import plain
+from app.formulas import plain, spoken
 from app.limits import Limits, cost
 from app.lesson import topics, write_lesson
 from app.llm import Language, translate_all
@@ -24,7 +24,7 @@ from app.sarvam import LANGUAGES, Sarvam, SarvamClient, Transcript
 from app.store import Document, DoubtTurn, QuizTurn, Store, VivaTurn, new_id, mcq_result, public_mcq, public_question, report, session, turn
 from app.search import Notes
 from app.summary import write_summary
-from app.tutor import Mode, answer_doubt
+from app.tutor import Mode, answer_doubt, translate_answer
 from app.viva import grade_answer, write_follow_up, write_question
 from app.web import read_link
 
@@ -203,10 +203,10 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None) -
             raise AppError(422, "no_speech", "No speech was heard. Move closer to the microphone and try again.")
         return said
 
-    def say(doc: Document, key: str, text: Callable[[], str], language: str) -> Response:
+    def say(doc: Document, key: str, text: Callable[[], str], language: str, lesson: bool = False) -> Response:
         clip = doc.speech.get(key)
         if clip is None:
-            doc.speech[key] = clip = sarvam.speak(text(), language)
+            doc.speech[key] = clip = sarvam.speak(text(), language, lesson)
             while len(doc.speech) > MAX_CACHED_CLIPS:
                 doc.speech.popitem(last=False)
             store.trim()
@@ -242,27 +242,27 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None) -
         doc.doubts[did] = DoubtTurn(doubt)
         return {"id": did, **doubt.model_dump()}
 
-    def doubt_texts(doc: Document, doubt_id: str, language: str) -> list[str]:
+    def doubt_texts(doc: Document, doubt_id: str, language: str) -> dict[str, list[str]]:
         t = turn(doc.doubts, doubt_id)
         if language not in LANGUAGES:
             raise AppError(422, "bad_language", "This language is not supported.")
         if language == f"{t.doubt.language}-IN":
-            return [s.text for s in t.doubt.statements]
+            return {"texts": [s.text for s in t.doubt.statements], "headings": [s.heading for s in t.doubt.statements]}
         if language not in t.texts:
-            t.texts[language] = translate_all(sarvam, [s.text for s in t.doubt.statements], language[:2], t.doubt.language)
+            t.texts[language] = translate_answer(sarvam, t.doubt, language[:2])
         return t.texts[language]
 
     @app.get("/api/documents/{doc_id}/doubts/{doubt_id}/text")
     def doubt_text(doc_id: str, doubt_id: str, language: str) -> dict:
-        return {"language": language, "texts": doubt_texts(store.get(doc_id), doubt_id, language)}
+        return {"language": language, **doubt_texts(store.get(doc_id), doubt_id, language)}
 
     @app.get("/api/documents/{doc_id}/doubts/{doubt_id}/speech")
     def doubt_speech(doc_id: str, doubt_id: str, language: str) -> Response:
         doc = store.get(doc_id)
-        texts = doubt_texts(doc, doubt_id, language)
+        texts = doubt_texts(doc, doubt_id, language)["texts"]
         if not texts:
             raise AppError(422, "nothing_to_say", "There is no answer to read aloud.")
-        return say(doc, f"doubt:{doubt_id}:{language}", lambda: " ".join(texts), language)
+        return say(doc, f"doubt:{doubt_id}:{language}", lambda: spoken(" ".join(texts)), language)
 
     # --- Video lesson ---
 
@@ -285,7 +285,7 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None) -
         lesson = turn(doc.lessons, lesson_id)
         if not 0 <= n < len(lesson.scenes):
             raise AppError(404, "not_found", "This scene does not exist.")
-        return say(doc, f"lesson:{lesson_id}:{n}", lambda: lesson.scenes[n].text, f"{lesson.language}-IN")
+        return say(doc, f"lesson:{lesson_id}:{n}", lambda: lesson.scenes[n].text, f"{lesson.language}-IN", lesson=True)
 
     # --- One-page revision notes ---
 

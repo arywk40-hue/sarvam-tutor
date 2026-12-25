@@ -10,6 +10,7 @@ from typing import Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from app.formulas import MATH, mend, readable
 from app.pdf import BBox, Page, Passage, passages
 from app.sarvam import Sarvam
 
@@ -30,6 +31,7 @@ LANGUAGE_RULE = {
 }
 
 
+HIDDEN = re.compile(r"\(\s*(\d+)\s*#\s*\)")
 TRANSLATE_CHARS = 900  # Mayura takes 1,000
 MARKED = re.compile(r"\[\[(\d+)\]\]\s*(.*?)\s*(?=\[\[|$)", re.S)
 
@@ -69,7 +71,7 @@ def write(sarvam: Sarvam, system: str, user: str, name: str, schema: dict, draft
     for _ in range(TRIES):
         raw = sarvam.json(convo, name, schema)
         try:
-            return accept(draft.model_validate_json(raw))
+            return accept(draft.model_validate_json(mend(raw)))
         except ValidationError as e:
             problem = "The reply did not match the JSON schema: " + "; ".join(x["msg"] for x in e.errors()[:3])
         except Rejected as e:
@@ -104,7 +106,7 @@ def number(pages: list[Page], max_chars: int) -> tuple[dict[int, Passage], str]:
 def check_text(texts: list[str]) -> None:
     if not all(re.search(r"\w", t) for t in texts):
         raise Rejected("Fill in every field.")
-    if any(TAG.search(t) for t in texts):
+    if any(TAG.search(MATH.sub("x", t)) for t in texts):
         raise Rejected("Write plain text without HTML tags.")
 
 
@@ -126,6 +128,19 @@ def in_language(sarvam: Sarvam, texts: list[str], language: Language) -> list[st
     if language not in LANGUAGE_RULE:
         return translate_all(sarvam, texts, language)
     return [fix(t) for t in texts]
+
+
+def keep_formulas(texts: list[str], job: Callable[[list[str]], list[str]]) -> list[str]:
+    """Translate around formulas: each one waits outside as (1), (2) and comes back in its place. If the translation lost
+    one, that text is translated again with its formulas as plain symbols."""
+    found = [[m[0] for m in MATH.finditer(t)] for t in texts]
+    def hide(text: str) -> str:
+        n = iter(range(1, 100))
+        return readable(MATH.sub(lambda _: f"({next(n)}#)", text))
+    out = job([hide(t) for t in texts])
+    lost = [i for i, f in enumerate(found) if sorted(HIDDEN.findall(out[i])) != sorted(str(n + 1) for n in range(len(f)))]
+    again = dict(zip(lost, job([readable(texts[i]) for i in lost]), strict=True)) if lost else {}
+    return [again[i] if i in again else HIDDEN.sub(lambda m: found[i][int(m[1]) - 1], t) for i, t in enumerate(out)]
 
 
 def translate_all(sarvam: Sarvam, texts: list[str], language: str, source_language: str = "en") -> list[str]:

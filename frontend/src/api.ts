@@ -11,7 +11,8 @@ export interface Grade { page: number; score: number | null; feedback: string; p
 export type Depth = "brief" | "detailed";
 export interface Doubt { id: string; question: string; language: Language; mode: Depth; found: boolean; partly: boolean; statements: Said[] }
 /** page: one passage states it. notes: the notes as a whole do. general: background from outside the notes. chat: small talk. */
-export interface Said { text: string; origin: "page" | "notes" | "general" | "chat"; page: number | null; quote: string; boxes: number[][] }
+export interface Said { text: string; origin: "page" | "notes" | "general" | "chat"; page: number | null; quote: string; boxes: number[][];
+  heading: string; style: "text" | "bullet" | "step"; formula: string }
 export interface QuizQuestion { id: string; topic: string; question: string; options: string[]; language: Language }
 export interface QuizResult extends Cited { choice: number; answer: number; explanation: string }
 export interface Progress { page: number; topic: string; answers: number; score: number }
@@ -96,7 +97,7 @@ export const api = {
     return call<{ text: string }>(`/documents/${doc}/read-photo`, { method: "POST", body });
   },
   doubt: (doc: string, question: string, language: Language, mode: Depth) => post<Doubt>(`/documents/${doc}/doubts`, { question, language, mode }),
-  doubtText: (doc: string, id: string, language: string) => call<{ texts: string[] }>(`/documents/${doc}/doubts/${id}/text?language=${language}`),
+  doubtText: (doc: string, id: string, language: string) => call<{ texts: string[]; headings: string[] }>(`/documents/${doc}/doubts/${id}/text?language=${language}`),
   doubtSpeech: (doc: string, id: string, language: string) => clip(`/documents/${doc}/doubts/${id}/speech?language=${language}`),
 
   ask: (doc: string, language: Language, page?: number) => post<Question>(`/documents/${doc}/questions`, { language, page }),

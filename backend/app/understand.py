@@ -80,7 +80,7 @@ Examples, for notes about plants:
 "hello" -> kind small_talk. "exam ka tension ho raha hai" -> kind small_talk, wrote hi, a kind reply with one small first step.
 "what is sir trying to teach" -> kind overview, question "Explain what these notes teach."
 "pura chapter samjhao basic se" -> kind overview, wrote hi, detail true, question "Explain the whole chapter from the basics."
-"important questions" -> kind overview, question "List likely exam questions from these notes."
+"important questions" or "what will come in the exam" -> kind overview, question "List likely exam questions from these notes."
 "I don't understand this" with no last messages -> kind overview, detail true, question "Explain these notes from the basics."
 "last page" of 12 pages -> first_page 12, last_page 12.
 "wat is clorofil" -> kind question, question "What is chlorophyll?", topics ["chlorophyll"].

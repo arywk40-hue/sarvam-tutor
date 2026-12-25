@@ -34,7 +34,7 @@ class QuizTurn:
 @dataclass
 class DoubtTurn:
     doubt: Doubt
-    texts: dict[str, list[str]] = field(default_factory=dict)  # translations by BCP-47 code
+    texts: dict[str, dict[str, list[str]]] = field(default_factory=dict)  # translations by BCP-47 code
 
 
 @dataclass
