@@ -89,9 +89,31 @@ TERM = r"((?:\\[a-zA-Z]+|[A-Za-z0-9]+)(?:_(?:\w|\{[^{}]*\}))?)"
 RELATION = re.compile(r"[=<>]|\\(?:leq?|geq?|neq?|approx|propto|equiv|to|rightarrow|sim)(?![a-z])")
 
 
+BARE = re.compile(r"(?<![\\a-zA-Z])(alpha|beta|gamma|delta|epsilon|eta|theta|lambda|mu|rho|sigma|phi|omega|sum|partial|nabla|infty|sqrt|times|cdot|approx|leq|geq)"
+                  r"(?![a-zA-Z])")
+INNER = r"\(((?:[^()]|\([^()]*\))*)\)"  # brackets, with one more pair inside at most
+NAMES = r"(new|old|max|min|train|test|total|pred|true|avg|in|out|final|initial)"
+
+
 def tidy(latex: str) -> str:
-    """The way a textbook prints it: \\text{eta} is a Greek letter, and 1/R_1 is a fraction."""
-    return re.sub(r"\\(?:text|mathrm)\{\s*([a-zA-Z]+)\s*\}", lambda m: "\\" + m[1] + " " if m[1] in GREEK.values() else m[0], latex)
+    """The way a textbook prints it, also when the model wrote half of it as plain text: sum_(i=1)^N, (partial L)/(partial w), w_new."""
+    out = re.sub(r"\\(?:text|mathrm)\{\s*([a-zA-Z]+)\s*\}", lambda m: "\\" + m[1] + " " if m[1] in GREEK.values() else m[0], latex)
+    words: list[str] = []  # \text{...} is prose: "sum" stays a word in there
+
+    def keep(m: re.Match) -> str:
+        words.append(m[0])
+        return f"\x00{len(words) - 1}\x00"
+
+    out = re.sub(r"\\(?:text|mathrm|operatorname|mathbf|begin|end)\{[^{}]*\}", keep, out)
+    out = BARE.sub(r"\\\1 ", out)
+    out = re.sub(rf"\\sqrt\s*{INNER}", r"\\sqrt{\1}", out)
+    out = re.sub(rf"([_^])\s*{INNER}", r"\1{\2}", out)
+    out = re.sub(rf"(?<![\w}}\\]){INNER}\s*/\s*{INNER}", r"\\frac{\1}{\2}", out) if "/" in out else out
+    out = re.sub(rf"_(?:\{{\s*{NAMES}\s*\}}|{NAMES}(?![a-zA-Z]))", lambda m: f"_{{\\text{{{m[1] or m[2]}}}}}", out)
+    out = re.sub(r"_([A-Za-z]_(?:\w|\{[^{}]*\}))", r"_{\1}", out)  # |_w_t has two indexes in a row, which cannot be drawn
+    out = re.sub(r"(?<!\|)\|\|(?!\|)", lambda _: r"\| ", out)
+    out = re.sub("\x00(\\d+)\x00", lambda m: words[int(m[1])], out)
+    return re.sub(r" {2,}", " ", out).strip()
 
 
 def display(text: str, formula: str) -> tuple[str, str]:

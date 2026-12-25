@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from app.formulas import display, mend, readable, sane, spoken
+from app.formulas import display, mend, readable, sane, spoken, tidy
 from app.llm import keep_formulas
 from app.pdf import extract_pages
 from app.search import Notes
@@ -92,3 +92,16 @@ def test_words_keep_their_page_when_only_the_formula_is_new(formula_is_right):
     [s] = ask(sarvam).statements
     assert s.origin == "page" and s.page == 1
     assert (s.formula, s.formula_added) == (("w = w - g", True) if formula_is_right else ("", False))
+
+
+@pytest.mark.parametrize("written,drawn", [
+    (r"L(w) = \frac{1}{N} sum_(i=1)^N || f_w(x_i^0) - y_i^0 ||_2^2", r"L(w) = \frac{1}{N} \sum _{i=1}^N \| f_w(x_i^0) - y_i^0 \| _2^2"),
+    ("w_(t+1) = w_t - alpha (partial L)/(partial w) |_w_t", r"w_{t+1} = w_t - \alpha \frac{\partial L}{\partial w} |_{w_t}"),
+    ("w_new = w_old - eta * g", r"w_{\text{new}} = w_{\text{old}} - \eta * g"),
+    (r"w^* = (X^T X)^{-1} X^T y", r"w^* = (X^T X)^{-1} X^T y"),
+    (r"\frac{a}{b} = \sum_{i=1}^{N} x_{ij} + \beta", r"\frac{a}{b} = \sum_{i=1}^{N} x_{ij} + \beta"),
+    (r"R = \text{sum of all} + \sqrt{x}", r"R = \text{sum of all} + \sqrt{x}"),
+    (r"w_{t+1} = w_t - \alpha \frac{\partial L}{\partial w} \bigg|_{w_t}", r"w_{t+1} = w_t - \alpha \frac{\partial L}{\partial w} \bigg|_{w_t}"),
+    ("f(x)/(2)", "f(x)/(2)")])
+def test_half_written_formulas_are_completed(written, drawn):
+    assert tidy(written) == drawn and tidy(drawn) == drawn
