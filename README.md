@@ -38,10 +38,10 @@ Sarvam's APIs. It is not an official Sarvam product.
 | Typed PDFs, doubts, viva, quiz, translation, speech, progress | Working against the live Sarvam API |
 | Mock paper | Working against the live Sarvam API; the spoken answers and time-up were tested with fake replies |
 | Video lesson | Built and tested with fake replies; not yet run against the live API |
-| Question from a photo | Built and tested with fake replies; not yet run against the live API. Diagrams are not read |
+| Question from a photo | Working against the live Sarvam API, tried on one printed question. Diagrams are not read |
 | Links | Working. Tried on Wikipedia (English, Hindi, Tamil), arXiv, a DOI link, a Nature paper and six public GitHub links |
 | Viva in 11 languages | Working against the live Sarvam API. Marking was tried with synthetic speech, once or twice per language |
-| Scanned PDFs | Working against the live Sarvam API, tried on a clean two-page scan |
+| Scanned PDFs | Working against the live Sarvam API, tried on a clean two-page scan and one handwritten page with formulas |
 | Recording | Checked in Chromium with synthetic speech. Not yet checked with a real voice or in Safari |
 | Hosting | One container (`Dockerfile`). The combined server was checked without Docker; the image has not been built yet |
 | Viva marking compared with our own marking | Planned |
