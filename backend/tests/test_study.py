@@ -1,0 +1,283 @@
+"""Grading, follow-up, doubts, quiz, scans, translation and the progress report."""
+
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.errors import AppError
+from app.main import create_app
+from app.pdf import extract_pages
+from app.quiz import write_quiz
+from app.sarvam import SarvamClient, ScanBlock
+from app.search import FINAL_K, Notes
+from app.tutor import _candidates, answer_doubt
+from tests.fakes import GOOD, GOOD_ANSWER, GOOD_MCQ, PAGE_1, FakeSarvam, make_pdf, make_scan
+
+
+def notes():
+    return extract_pages(make_pdf(PAGE_1), 10)
+
+
+def start(sarvam, data=None):
+    c = TestClient(create_app(Settings(), sarvam))
+    doc = c.post("/api/documents", files={"file": ("n.pdf", data or make_pdf(PAGE_1), "application/pdf")}).json()
+    return c, f"/api/documents/{doc['id']}", doc
+
+
+def answered(sarvam):
+    c, url, _ = start(sarvam)
+    q = f"{url}/questions/{c.post(f'{url}/questions', json={}).json()['id']}"
+    assert c.post(f"{q}/grade").json()["error"]["code"] == "not_answered"
+    c.post(f"{q}/answer", files={"audio": ("a", b"x", "audio/webm")})
+    return c, url, q
+
+
+# --- Viva: support check, grading, follow-up ---
+
+def test_unsupported_points_are_dropped_or_retried():
+    three = {**GOOD, "points": [*GOOD["points"], {"point": "Adam fixes this", "passage": 2}]}
+    sarvam = FakeSarvam(three, yes=lambda t: 0.1 if "Adam" in t else 0.9)
+    c, url, _ = start(sarvam)
+    q = c.post(f"{url}/questions", json={}).json()
+    points = c.get(f"{url}/questions/{q['id']}/source").json()["points"]
+    assert len(points) == 2 and len(sarvam.calls) == 1
+    c, url, _ = start(FakeSarvam(yes=lambda t: 0.1))
+    assert c.post(f"{url}/questions", json={}).json()["error"]["code"] == "no_question"
+
+
+@pytest.mark.parametrize("pick,score,word", [
+    (lambda t: "covered", 1.0, "Well done"),
+    (lambda t: "covered" if "overshoot the minimum (" in t else "missed", 0.5, "You missed this: The loss can diverge."),
+    (lambda t: "partial", 0.5, "You were close"),
+    (lambda t: None, None, "could not judge"),
+])
+def test_grade(pick, score, word):
+    c, url, q = answered(FakeSarvam(pick=pick))
+    g = c.post(f"{q}/grade").json()
+    assert g["score"] == score and word in g["feedback"] and g["page"] == 1 and all(p["quote"] for p in g["points"])
+    assert len(c.get(f"{url}/report").json()) == (score is not None)
+    assert c.get(f"{q}/feedback/speech").content == b"mp3"
+
+
+def test_a_new_answer_is_graded_again():
+    sarvam = FakeSarvam(pick=lambda t: "missed")
+    c, _, q = answered(sarvam)
+    assert c.post(f"{q}/grade").json()["score"] == 0
+    c.get(f"{q}/feedback/speech")
+    sarvam.pick = lambda t: "covered"
+    c.post(f"{q}/answer", files={"audio": ("a", b"y", "audio/webm")})
+    assert c.post(f"{q}/grade").json()["score"] == 1
+    c.get(f"{q}/feedback/speech")
+    assert [u[1][:4] for u in sarvam.used if u[0] == "speak"] == ["You ", "Well"]
+
+
+def test_follow_up_targets_the_missed_point_and_is_new():
+    other = {**GOOD, "question": "How would you notice that the loss is getting worse?"}
+    sarvam = FakeSarvam(GOOD, GOOD, other, pick=lambda t: "missed" if "Point: The loss can" in t else "covered")
+    c, _, q = answered(sarvam)
+    assert c.post(f"{q}/follow-up").json()["error"]["code"] == "not_graded"
+    c.post(f"{q}/grade")
+    f = c.post(f"{q}/follow-up").json()
+    assert f["question"] == other["question"] and f["follow_up"] and len(sarvam.calls) == 3
+    assert "- The loss can diverge" in sarvam.calls[1][1]["content"]
+
+
+def test_practise_one_page():
+    c, url, _ = start(FakeSarvam(), make_pdf(PAGE_1, PAGE_1, PAGE_1))
+    assert c.post(f"{url}/questions", json={"page": 3}).json()["page"] == 3
+
+
+# --- Doubts ---
+
+def ask(sarvam, question="Why does a large learning rate fail?", pages=None, **kw):
+    return answer_doubt(sarvam, Notes(sarvam, pages or notes()), question, "en", [], **kw)
+
+
+def test_answer_cites_passages_and_drops_unsupported_statements():
+    d = ask(FakeSarvam(GOOD_ANSWER))
+    assert d.found and not d.partly and [s.page for s in d.statements] == [1, 1] and "overshoot" in d.statements[0].quote
+    assert len(ask(FakeSarvam(GOOD_ANSWER, yes=lambda t: 0.1 if "remedy" in t else 0.9)).statements) == 1
+
+
+@pytest.mark.parametrize("cover,found,partly", [("full", True, False), ("brief", True, True), ("none", False, False)])
+def test_coverage(cover, found, partly):
+    sarvam = FakeSarvam(GOOD_ANSWER)
+    sarvam.cover = cover
+    d = ask(sarvam)
+    assert (d.found, d.partly, bool(d.statements)) == (found, partly, found)
+
+
+def test_answer_that_is_never_supported_is_an_error():
+    sarvam = FakeSarvam(GOOD_ANSWER, yes=lambda t: 0.1)
+    with pytest.raises(AppError) as e:
+        ask(sarvam)
+    assert e.value.code == "no_answer" and len(sarvam.calls) == 3
+
+
+def test_wrong_passage_number_is_corrected_without_another_try():
+    wrong = {"topic": "Rate", "statements": [{"text": "The updates overshoot the minimum and the loss can diverge, as stated in passage 1.", "passage": 40}]}
+    sarvam = FakeSarvam(wrong)
+    [s] = ask(sarvam).statements
+    assert len(sarvam.calls) == 1 and "too large" in s.quote and s.text.endswith("can diverge.")
+
+
+def test_the_named_passage_goes_first_unless_another_is_a_near_copy():
+    from app.llm import number
+    cited, _ = number(notes(), 10_000)
+    assert _candidates("Training slows down badly", 4, cited)[0] == 4
+    assert _candidates("If the learning rate is too small, training becomes slow", 4, cited) == [3, 4]
+
+
+def test_saying_the_notes_do_not_answer_is_not_an_answer():
+    d = ask(FakeSarvam({"topic": "Axis", "statements": [{"text": "The notes do not state what the axis shows.", "passage": 1}]}))
+    assert not d.found and not d.statements
+
+
+def test_modes_change_the_instructions():
+    for mode, words in (("brief", "1 to 3"), ("detailed", "4 to 8")):
+        sarvam = FakeSarvam(GOOD_ANSWER)
+        assert ask(sarvam, mode=mode).mode == mode and words in sarvam.calls[0][1]["content"]
+
+
+# --- Search ---
+
+FILLER = "Photosynthesis happens in green leaves and needs light."
+
+
+def long_notes(*extra):
+    return extract_pages(make_pdf(*[f"{FILLER} Leaf {i}." for i in range(20)], *extra), 60)
+
+
+def test_long_notes_keep_the_relevant_page():
+    sarvam = FakeSarvam(GOOD_ANSWER)
+    d = ask(sarvam, "What does a large learning rate do?", long_notes(PAGE_1))
+    sent = sarvam.calls[0][1]["content"]
+    assert "overshoot the minimum" in sent and sent.count("Photosynthesis") == FINAL_K - 1 and d.found
+
+
+def test_search_by_meaning_crosses_languages_and_keywords_are_the_fallback():
+    hindi = "सीखने की गति ज़्यादा हो तो?"  # shares no word with the page
+    assert 21 in [p.number for p in Notes(FakeSarvam(), long_notes(PAGE_1)).search(hindi)]
+    down = Notes(FakeSarvam(vectors=AppError(503, "sarvam_down", "x")), long_notes(PAGE_1))
+    assert not down.ready() and 21 in [p.number for p in down.search("learning rate")] and not down.search(hindi)
+
+
+def test_a_part_whose_heading_is_named_is_kept():
+    crowd = [f"The word entropy, entropy and entropy again, in remark {i}." for i in range(12)]
+    pdf = long_notes(*crowd, "3. Entropy\n\nIt measures how mixed a set of labels is.")
+    assert 33 in [p.number for p in Notes(FakeSarvam(vectors=()), pdf).search("Define entropy.")]
+
+
+def test_short_notes_are_not_embedded():
+    sarvam = FakeSarvam(GOOD_ANSWER)
+    ask(sarvam)
+    assert not [u for u in sarvam.used if u[0] == "embed"]
+
+
+# --- Doubts over HTTP ---
+
+def test_doubt_translation_and_speech_are_cached():
+    sarvam = FakeSarvam(GOOD_ANSWER)
+    c, url, _ = start(sarvam)
+    d = c.post(f"{url}/doubts", json={"question": "Why does it fail?"}).json()
+    at = f"{url}/doubts/{d['id']}"
+    for _ in range(2):
+        assert c.get(f"{at}/text", params={"language": "ta-IN"}).json()["texts"][0].startswith("ta-IN: The updates")
+        assert c.get(f"{at}/speech", params={"language": "ta-IN"}).content == b"mp3"
+    assert [u[0] for u in sarvam.used] == ["translate", "speak"] and sarvam.used[1][2] == "ta-IN"
+    assert c.get(f"{at}/text", params={"language": "en-IN"}).json()["texts"] == [s["text"] for s in d["statements"]]
+    assert c.get(f"{at}/text", params={"language": "fr-FR"}).status_code == 422
+
+
+def test_spoken_doubt():
+    c, url, _ = start(FakeSarvam(heard="entropy क्या है?"))
+    r = c.post(f"{url}/transcribe", files={"audio": ("a", b"x", "audio/webm;codecs=opus")})
+    assert r.json()["transcript"] == "entropy क्या है?"
+
+
+# --- Quiz ---
+
+def test_quiz_hides_the_answer_and_counts_the_first_try():
+    c, url, _ = start(FakeSarvam(GOOD_MCQ))
+    [q] = c.post(f"{url}/quiz", json={}).json()
+    assert set(q) == {"id", "topic", "question", "options", "language"}
+    right = q["options"].index(GOOD_MCQ["correct"])
+    first = c.post(f"{url}/quiz/{q['id']}/answer", json={"choice": right}).json()
+    assert first["answer"] == right and "overshoot" in first["quote"]
+    assert c.post(f"{url}/quiz/{q['id']}/answer", json={"choice": (right + 1) % 4}).json()["choice"] == right
+    assert c.get(f"{url}/report").json() == [{"page": 1, "topic": "Learning rate", "answers": 1, "score": 1.0}]
+
+
+@pytest.mark.parametrize("first", [
+    {**GOOD_MCQ, "wrong": ["Same", "same", "Other"]}, {**GOOD_MCQ, "correct": "(A) The loss"},
+    {**GOOD_MCQ, "question": "Which?\n(A) x"}, {**GOOD_MCQ, "passage": 50}, {**GOOD_MCQ, "correct": "Prism picks another option"},
+])
+def test_bad_quiz_question_is_rewritten(first):
+    sarvam = FakeSarvam(first, GOOD_MCQ)
+    [q] = write_quiz(sarvam, notes(), "en", [])
+    assert q.options[q.answer] == GOOD_MCQ["correct"]
+
+
+def test_quiz_that_prism_disagrees_with_is_refused():
+    with pytest.raises(AppError) as e:
+        write_quiz(FakeSarvam(GOOD_MCQ, pick=lambda t: None), notes(), "en", [])
+    assert e.value.code == "no_question"
+
+
+# --- Scans ---
+
+def test_scan_reads_only_scanned_pages_once():
+    sarvam = FakeSarvam(blocks=[ScanBlock(1, PAGE_1, (0.1, 0.2, 0.9, 0.5))])
+    c, url, doc = start(sarvam, make_scan(PAGE_1, "", PAGE_1))
+    assert (doc["pages_with_text"], doc["scanned_pages"]) == (2, 1)
+    for _ in range(2):
+        assert c.post(f"{url}/scan", json={"language": "hi"}).json()["pages_with_text"] == 3
+    assert sarvam.used == [("read_scan", 1, "hi-IN")]
+    q = c.post(f"{url}/questions", json={"page": 2}).json()
+    [box] = c.get(f"{url}/questions/{q['id']}/source").json()["points"][0]["boxes"]
+    assert box == pytest.approx([59.5, 168.4, 535.5, 421], abs=0.5)
+
+
+def test_unreadable_scan():
+    c, url, _ = start(FakeSarvam(), make_scan(""))
+    assert c.post(f"{url}/scan", json={}).json()["error"]["code"] == "no_text"
+
+
+# --- Sarvam wrapper ---
+
+def real(**parts):
+    client = SarvamClient(Settings(api_key="test-key"))
+    client._client = SimpleNamespace(**parts)
+    return client
+
+
+def test_prism_requests():
+    seen = []
+
+    def create(**kw):
+        seen.append(kw)
+        return SimpleNamespace(answers={"a": SimpleNamespace(noul=0.7, probabilities={"x": 0.6, "y": 0.4})})
+    s = real(decisions=SimpleNamespace(create=create))
+    assert s.probability("state", {"a": "Is it?"}) == {"a": 0.7}
+    assert s.choose("state", {"a": ("Which?", {"x": "X", "y": "Y"})}) == {"a": {"x": 0.6, "y": 0.4}}
+    assert seen[0]["model"] == "sarvam-prism" and [k["questions"]["a"]["type"] for k in seen] == ["noul", "choice"]
+    with pytest.raises(AppError):
+        s.probability("state", {"missing": "Is it?"})
+
+
+def test_document_ai_skips_picture_descriptions():
+    def block(tag, text):
+        return SimpleNamespace(layout_tag=tag, text=text, bbox_norm=[0, 0, 1, 1])
+    page = SimpleNamespace(page_num=1, blocks=[block("paragraph", "Real text"), block("image", "A graph that shows")])
+    s = real(doc_ai=SimpleNamespace(
+        parse=lambda **kw: SimpleNamespace(job_id="j"), get_status=lambda job_id: SimpleNamespace(status="completed"),
+        get_results=lambda job_id: SimpleNamespace(documents=[SimpleNamespace(pages=[page])])))
+    assert [b.text for b in s.read_scan(b"", "en-IN")] == ["Real text"]
+
+
+def test_translate_request():
+    seen = {}
+    s = real(text=SimpleNamespace(translate=lambda **kw: seen.update(kw) or SimpleNamespace(translated_text="ok")))
+    assert s.translate("x", "en-IN", "ta-IN") == "ok" and seen["model"] == "mayura:v1"

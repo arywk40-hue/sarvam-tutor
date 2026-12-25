@@ -1,0 +1,427 @@
+"""HTTP API. Run from backend/: uvicorn app.main:app --reload"""
+
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from pathlib import PurePath
+from typing import Annotated
+
+from anyio import to_thread
+from fastapi import FastAPI, Form, Request, Response, UploadFile
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, StringConstraints
+
+from app.config import ROOT, Settings, load_settings
+from app.errors import AppError
+from app.formulas import plain
+from app.limits import Limits, cost
+from app.lesson import topics, write_lesson
+from app.llm import Language, translate_all
+from app.paper import SCHEMES, Length, Scheme, again, cover, hand_in, start, write_paper
+from app.pdf import MAX_SCAN_PAGES, Block, Page, extract_pages, photo_to_pdf, scan_subset
+from app.quiz import write_quiz
+from app.sarvam import LANGUAGES, Sarvam, SarvamClient, Transcript
+from app.store import Document, DoubtTurn, QuizTurn, Store, VivaTurn, new_id, mcq_result, public_mcq, public_question, report, session, turn
+from app.search import Notes
+from app.summary import write_summary
+from app.tutor import Mode, answer_doubt
+from app.viva import grade_answer, write_follow_up, write_question
+from app.web import read_link
+
+MAX_AUDIO_BYTES = 5 * 1024 * 1024  # a 28-second browser recording is well under 1 MB
+AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/wav"}  # what browsers record, plus WAV for testing
+MAX_PHOTO_BYTES = 8 * 1024 * 1024  # the browser makes photos smaller first
+MAX_CACHED_CLIPS = 60
+OLD_ID = r"^[0-9a-f]{32}$"  # as new_id() makes them
+SITE = ROOT / "frontend" / "dist"
+
+
+class LanguageIn(BaseModel):
+    language: Language = "en"
+
+
+class AskIn(LanguageIn):
+    page: int | None = None  # practise one page again, from the progress report
+
+
+class DoubtIn(LanguageIn):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=1000)]
+    mode: Mode = "brief"
+
+
+class LessonIn(LanguageIn):
+    topic: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)]
+
+
+class RangeIn(LanguageIn):
+    """Pages to ask about, both included. Pages outside the notes match nothing."""
+    first: int = Field(default=1, ge=1)
+    last: int | None = Field(default=None, ge=1)
+
+    def of(self, pages: list[Page]) -> list[Page]:
+        chosen = [p for p in pages if self.first <= p.number <= (self.last or len(pages))]
+        if not chosen:
+            raise AppError(422, "bad_pages", f"Choose pages between 1 and {len(pages)}, the smaller one first.")
+        return chosen
+
+
+class PaperIn(RangeIn):
+    length: Length = "short"
+    scheme: Scheme | None = None  # the student's own, instead of `length`
+
+
+class HandIn(BaseModel):
+    choices: dict[str, Annotated[int, Field(ge=0, le=3)]] = Field(default={}, max_length=20)
+    texts: dict[str, Annotated[str, Field(max_length=3000)]] = Field(default={}, max_length=20)
+
+
+class LinkIn(BaseModel):
+    url: str = Field(min_length=4, max_length=2000)
+    old_id: str | None = Field(default=None, pattern=OLD_ID)
+
+
+class ChoiceIn(BaseModel):
+    choice: int = Field(ge=0, le=3)
+
+
+def error_response(e: AppError) -> JSONResponse:
+    return JSONResponse({"error": {"code": e.code, "message": e.message}}, status_code=e.status)
+
+
+def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None) -> FastAPI:
+    settings = settings or load_settings()
+    sarvam = sarvam or SarvamClient(settings)
+    store = Store(settings.max_notes_mb)
+    limits = Limits(settings.requests_per_minute, settings.requests_per_day)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        to_thread.current_default_thread_limiter().total_tokens = settings.threads
+        yield
+
+    app = FastAPI(title="Sarvam Tutor", lifespan=lifespan)
+
+    @app.exception_handler(AppError)
+    async def app_error(_: Request, e: AppError) -> JSONResponse:
+        return error_response(e)
+
+    @app.middleware("http")
+    async def limit(request: Request, call_next: Callable) -> Response:
+        if price := cost(request.method, request.url.path):
+            try:
+                limits.spend(request.client.host if request.client else "", price)
+            except AppError as e:
+                return error_response(e)
+        return await call_next(request)
+
+    @app.get("/api/health")
+    async def health() -> dict:
+        return {"ok": True, "key_configured": bool(settings.api_key), "chat_model": settings.chat_model}
+
+    # --- Notes ---
+    # `def` routes may wait for a model, so they run in threads. `async def` routes only read memory: they need no thread and
+    # stay fast even when every thread is waiting.
+
+    def describe(doc: Document) -> dict:
+        return {"id": doc.id, "name": doc.name, "pages": len(doc.pages),
+                "pages_with_text": sum(bool(p.blocks) for p in doc.pages),
+                "scanned_pages": sum(p.scanned for p in doc.pages), "url": doc.url, "note": doc.note}
+
+    @app.post("/api/documents", status_code=201)
+    def upload(file: UploadFile, old_id: Annotated[str | None, Form(pattern=OLD_ID)] = None) -> dict:
+        limit = settings.max_pdf_mb * 1024 * 1024
+        data = file.file.read(limit + 1)
+        if not data:
+            raise AppError(422, "empty_file", "This file is empty.")
+        if len(data) > limit:
+            raise AppError(413, "too_large", f"This PDF is larger than {settings.max_pdf_mb} MB.")
+        if b"%PDF-" not in data[:1024]:
+            raise AppError(415, "not_pdf", "Only PDF files are supported.")
+        pages = extract_pages(data, settings.max_pdf_pages)
+        doc = store.add(PurePath(file.filename or "notes.pdf").name[:120], data, pages, old_id=old_id)
+        doc.notes = doc.notes or Notes(sarvam, pages)
+        return describe(doc)
+
+    @app.post("/api/documents/link", status_code=201)
+    def add_link(body: LinkIn) -> dict:
+        """A website, a research paper's page or a link to a PDF."""
+        w = read_link(body.url, settings.max_pdf_mb * 1024 * 1024, settings.max_pdf_pages)
+        doc = store.add(w.name[:120], w.data, w.pages, w.url, w.note, body.old_id)
+        doc.notes = doc.notes or Notes(sarvam, w.pages)
+        return describe(doc)
+
+    @app.post("/api/documents/{doc_id}/scan")
+    def scan(doc_id: str, body: LanguageIn) -> dict:
+        """Read up to 20 scanned pages. A separate step, because it is billed per page."""
+        doc = store.get(doc_id)
+        numbers = [p.number for p in doc.pages if p.scanned][:MAX_SCAN_PAGES]
+        if numbers:
+            pdf, sizes = scan_subset(doc.data, numbers)
+            found: dict[int, list[Block]] = {}
+            for b in sarvam.read_scan(pdf, f"{body.language}-IN"):
+                if not 1 <= b.page <= len(numbers):
+                    continue
+                (w, h), (x0, y0, x1, y1) = sizes[b.page - 1], b.box
+                found.setdefault(numbers[b.page - 1], []).append(
+                    Block(plain(" ".join(b.text.split())), (x0 * w, y0 * h, x1 * w, y1 * h)))
+            # Pages that were sent are done, even if nothing was on them: they are not billed twice.
+            doc.pages = [Page(p.number, tuple(found.get(p.number, ()))) if p.number in numbers else p for p in doc.pages]
+            doc.notes = Notes(sarvam, doc.pages)
+        if not any(p.blocks for p in doc.pages):
+            raise AppError(422, "no_text", "No text could be read from this scan. Try a clearer copy.")
+        return describe(doc)
+
+    @app.get("/api/documents/{doc_id}/session")
+    async def saved_session(doc_id: str) -> dict:
+        """What a refreshed page shows again. It calls no model."""
+        doc = store.get(doc_id)
+        return {"doc": describe(doc), **session(doc)}
+
+    @app.delete("/api/documents/{doc_id}", status_code=204)
+    async def remove(doc_id: str) -> None:
+        store.remove(doc_id)
+
+    @app.get("/api/documents/{doc_id}/file")
+    async def document_file(doc_id: str) -> Response:
+        return Response(store.get(doc_id).data, media_type="application/pdf",
+                        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"})
+
+    # --- Speech ---
+
+    def hear(audio: UploadFile) -> Transcript:
+        # Browsers send "audio/webm;codecs=opus". Sarvam rejects the codecs part.
+        kind = (audio.content_type or "").split(";")[0].strip().lower()
+        if kind not in AUDIO_TYPES:
+            raise AppError(415, "bad_audio_type", "This browser's recording format is not supported.")
+        data = audio.file.read(MAX_AUDIO_BYTES + 1)
+        if not data:
+            raise AppError(422, "empty_audio", "Nothing was recorded. Check your microphone and try again.")
+        if len(data) > MAX_AUDIO_BYTES:
+            raise AppError(413, "audio_too_large", "The recording is too large. Keep it under 28 seconds.")
+        said = sarvam.transcribe(data, kind)
+        if not said.text:
+            raise AppError(422, "no_speech", "No speech was heard. Move closer to the microphone and try again.")
+        return said
+
+    def say(doc: Document, key: str, text: Callable[[], str], language: str) -> Response:
+        clip = doc.speech.get(key)
+        if clip is None:
+            doc.speech[key] = clip = sarvam.speak(text(), language)
+            while len(doc.speech) > MAX_CACHED_CLIPS:
+                doc.speech.popitem(last=False)
+            store.trim()
+        return Response(clip, media_type="audio/mpeg", headers={"Cache-Control": "private, no-store"})
+
+    # --- Ask a doubt ---
+
+    @app.post("/api/documents/{doc_id}/transcribe")
+    def transcribe(doc_id: str, audio: UploadFile) -> dict:
+        store.get(doc_id)
+        said = hear(audio)
+        return {"transcript": said.text, "language": said.language}
+
+    @app.post("/api/documents/{doc_id}/read-photo")
+    def read_photo(doc_id: str, file: UploadFile, language: Annotated[Language, Form()] = "en") -> dict:
+        """The text of a photographed question. The student checks it before asking, so nothing is answered here."""
+        store.get(doc_id)
+        data = file.file.read(MAX_PHOTO_BYTES + 1)
+        if len(data) > MAX_PHOTO_BYTES:
+            raise AppError(413, "photo_too_large", "This photo is larger than 8 MB. Try a smaller one.")
+        blocks = sarvam.read_scan(photo_to_pdf(data), f"{language}-IN")
+        text = " ".join(" ".join(plain(b.text) for b in blocks).split())
+        if not text:
+            raise AppError(422, "no_text", "No text could be read from this photo. Take it closer and in good light, or type the question.")
+        return {"text": text}
+
+    @app.post("/api/documents/{doc_id}/doubts", status_code=201)
+    def ask_doubt(doc_id: str, body: DoubtIn) -> dict:
+        doc = store.get(doc_id)
+        doubt = answer_doubt(sarvam, doc.notes or Notes(sarvam, doc.pages), body.question, body.language,
+                             [t.doubt for t in list(doc.doubts.values())], body.mode)
+        did = new_id()
+        doc.doubts[did] = DoubtTurn(doubt)
+        return {"id": did, **doubt.model_dump()}
+
+    def doubt_texts(doc: Document, doubt_id: str, language: str) -> list[str]:
+        t = turn(doc.doubts, doubt_id)
+        if language not in LANGUAGES:
+            raise AppError(422, "bad_language", "This language is not supported.")
+        if language == f"{t.doubt.language}-IN":
+            return [s.text for s in t.doubt.statements]
+        if language not in t.texts:
+            t.texts[language] = translate_all(sarvam, [s.text for s in t.doubt.statements], language[:2], t.doubt.language)
+        return t.texts[language]
+
+    @app.get("/api/documents/{doc_id}/doubts/{doubt_id}/text")
+    def doubt_text(doc_id: str, doubt_id: str, language: str) -> dict:
+        return {"language": language, "texts": doubt_texts(store.get(doc_id), doubt_id, language)}
+
+    @app.get("/api/documents/{doc_id}/doubts/{doubt_id}/speech")
+    def doubt_speech(doc_id: str, doubt_id: str, language: str) -> Response:
+        doc = store.get(doc_id)
+        texts = doubt_texts(doc, doubt_id, language)
+        if not texts:
+            raise AppError(422, "nothing_to_say", "There is no answer to read aloud.")
+        return say(doc, f"doubt:{doubt_id}:{language}", lambda: " ".join(texts), language)
+
+    # --- Video lesson ---
+
+    @app.get("/api/documents/{doc_id}/topics")
+    def lesson_topics(doc_id: str) -> list[str]:
+        doc = store.get(doc_id)
+        return topics(doc.notes) if doc.notes else []
+
+    @app.post("/api/documents/{doc_id}/lessons", status_code=201)
+    def new_lesson(doc_id: str, body: LessonIn) -> dict:
+        doc = store.get(doc_id)
+        lesson = write_lesson(sarvam, doc.notes or Notes(sarvam, doc.pages), body.topic, body.language)
+        lid = new_id()
+        doc.lessons[lid] = lesson
+        return {"id": lid, **lesson.model_dump()}
+
+    @app.get("/api/documents/{doc_id}/lessons/{lesson_id}/scenes/{n}/speech")
+    def scene_speech(doc_id: str, lesson_id: str, n: int) -> Response:
+        doc = store.get(doc_id)
+        lesson = turn(doc.lessons, lesson_id)
+        if not 0 <= n < len(lesson.scenes):
+            raise AppError(404, "not_found", "This scene does not exist.")
+        return say(doc, f"lesson:{lesson_id}:{n}", lambda: lesson.scenes[n].text, f"{lesson.language}-IN")
+
+    # --- One-page revision notes ---
+
+    @app.post("/api/documents/{doc_id}/summaries", status_code=201)
+    def new_summary(doc_id: str, body: RangeIn) -> dict:
+        doc = store.get(doc_id)
+        s = write_summary(sarvam, body.of(doc.pages), body.language)
+        sid = new_id()
+        doc.summaries[sid] = s
+        return {"id": sid, **s.model_dump()}
+
+    @app.get("/api/documents/{doc_id}/summaries/{summary_id}/sections/{n}/speech")
+    def section_speech(doc_id: str, summary_id: str, n: int) -> Response:
+        doc = store.get(doc_id)
+        s = turn(doc.summaries, summary_id)
+        if not 0 <= n < len(s.sections):
+            raise AppError(404, "not_found", "This section does not exist.")
+        return say(doc, f"summary:{summary_id}:{n}", lambda: " ".join(p.text for p in s.sections[n].points), f"{s.language}-IN")
+
+    # --- Quiz ---
+
+    @app.post("/api/documents/{doc_id}/quiz", status_code=201)
+    def quiz(doc_id: str, body: RangeIn) -> list[dict]:
+        doc = store.get(doc_id)
+        out = []
+        for q in write_quiz(sarvam, body.of(doc.pages), body.language, [t.question for t in list(doc.quiz.values())]):
+            qid = new_id()
+            doc.quiz[qid] = QuizTurn(q)
+            out.append(public_mcq(qid, q))
+        doc.quiz_now = [q["id"] for q in out]
+        return out
+
+    @app.post("/api/documents/{doc_id}/quiz/{question_id}/answer")
+    async def quiz_answer(doc_id: str, question_id: str, body: ChoiceIn) -> dict:
+        t = turn(store.get(doc_id).quiz, question_id)
+        if t.choice is None:  # only the first try counts
+            t.choice = body.choice
+        return mcq_result(t)
+
+    # --- Mock paper ---
+
+    @app.post("/api/documents/{doc_id}/papers", status_code=201)
+    def new_paper(doc_id: str, body: PaperIn) -> dict:
+        doc = store.get(doc_id)
+        old = [*(t.question for t in list(doc.quiz.values())), *(t.question for t in list(doc.viva.values())),
+               *(q for p in list(doc.papers.values()) for q in (*p.mcqs.values(), *p.written.values()))]
+        p = write_paper(sarvam, body.of(doc.pages), body.language, body.scheme or SCHEMES[body.length], [q.page for q in old], [q.written for q in old], new_id)
+        pid = new_id()
+        doc.papers[pid] = p
+        return {"id": pid, **cover(p)}
+
+    @app.post("/api/documents/{doc_id}/papers/{paper_id}/start")
+    def start_paper(doc_id: str, paper_id: str) -> dict:
+        return start(turn(store.get(doc_id).papers, paper_id))
+
+    @app.post("/api/documents/{doc_id}/papers/{paper_id}/again", status_code=201)
+    def paper_again(doc_id: str, paper_id: str) -> dict:
+        papers = store.get(doc_id).papers
+        pid = new_id()
+        papers[pid] = p = again(turn(papers, paper_id))
+        return {"id": pid, **cover(p)}
+
+    @app.post("/api/documents/{doc_id}/papers/{paper_id}/hand-in")
+    def hand_in_paper(doc_id: str, paper_id: str, body: HandIn) -> dict:
+        return hand_in(sarvam, turn(store.get(doc_id).papers, paper_id), body.choices, body.texts)
+
+    # --- Viva Mode ---
+
+    @app.post("/api/documents/{doc_id}/questions", status_code=201)
+    def ask(doc_id: str, body: AskIn) -> dict:
+        doc = store.get(doc_id)
+        pages = [p for p in doc.pages if body.page in (None, p.number)]
+        t = VivaTurn(write_question(sarvam, pages, body.language, [v.question for v in list(doc.viva.values())]))
+        qid = new_id()
+        doc.viva[qid] = t
+        return public_question(qid, t)
+
+    @app.post("/api/documents/{doc_id}/questions/{question_id}/follow-up", status_code=201)
+    def follow_up(doc_id: str, question_id: str) -> dict:
+        doc = store.get(doc_id)
+        first = turn(doc.viva, question_id)
+        if first.grade is None:
+            raise AppError(409, "not_graded", "Answer this question first.")
+        t = VivaTurn(write_follow_up(sarvam, doc.pages, first.question, first.grade, [v.question for v in list(doc.viva.values())]))
+        first.followed = True
+        qid = new_id()
+        doc.viva[qid] = t
+        return public_question(qid, t)
+
+    @app.get("/api/documents/{doc_id}/questions/{question_id}/speech")
+    def question_speech(doc_id: str, question_id: str) -> Response:
+        doc = store.get(doc_id)
+        q = turn(doc.viva, question_id).question
+        return say(doc, f"question:{question_id}", lambda: q.question, f"{q.language}-IN")
+
+    @app.post("/api/documents/{doc_id}/questions/{question_id}/answer")
+    def answer(doc_id: str, question_id: str, audio: UploadFile) -> dict:
+        t = turn(store.get(doc_id).viva, question_id)
+        t.answer, t.grade = hear(audio), None
+        return {"transcript": t.answer.text, "language": t.answer.language}
+
+    @app.post("/api/documents/{doc_id}/questions/{question_id}/grade")
+    def grade(doc_id: str, question_id: str) -> dict:
+        """Separate from `answer`, so a failed grading can be tried again without recording again."""
+        doc = store.get(doc_id)
+        t = turn(doc.viva, question_id)
+        if t.answer is None:
+            raise AppError(409, "not_answered", "Answer this question first.")
+        if t.grade is None:
+            t.grade = grade_answer(sarvam, t.question, t.answer.text)
+            doc.speech.pop(f"feedback:{question_id}", None)
+        return t.grade.model_dump()
+
+    @app.get("/api/documents/{doc_id}/questions/{question_id}/feedback/speech")
+    def feedback_speech(doc_id: str, question_id: str) -> Response:
+        doc = store.get(doc_id)
+        t = turn(doc.viva, question_id)
+        if t.grade is None:
+            raise AppError(409, "not_graded", "Answer this question first.")
+        feedback = t.grade.feedback
+        return say(doc, f"feedback:{question_id}", lambda: feedback, f"{t.question.language}-IN")
+
+    @app.get("/api/documents/{doc_id}/questions/{question_id}/source")
+    async def question_source(doc_id: str, question_id: str) -> dict:
+        q = turn(store.get(doc_id).viva, question_id).question
+        return {"page": q.page, "points": [p.model_dump() for p in q.points]}
+
+    # --- Progress ---
+
+    @app.get("/api/documents/{doc_id}/report")
+    async def progress(doc_id: str) -> list[dict]:
+        return report(store.get(doc_id))
+
+    if SITE.is_dir():  # one server for the API and the built frontend
+        app.mount("/", StaticFiles(directory=SITE, html=True))
+    return app
+
+
+app = create_app()
