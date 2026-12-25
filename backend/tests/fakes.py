@@ -70,6 +70,8 @@ class FakeSarvam:
 
     def choose(self, state, questions):
         def one(text, options):
+            if "indian" in options:  # is it English after all
+                return {k: float(k == ("indian" if "kya" in str(state) else "english")) for k in options}
             if "teach" in options:  # is it small talk after all
                 return {k: float(k == "talk") for k in options}
             if "none" in options:  # how much of a doubt the notes cover

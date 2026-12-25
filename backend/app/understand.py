@@ -124,6 +124,16 @@ def wants_teaching(sarvam: Sarvam, message: str) -> bool:
     return picked["teach"] >= 0.5
 
 
+def is_english(sarvam: Sarvam, message: str) -> bool:
+    """A second opinion on the language: 105B sometimes took a plain English message for Hindi, and the answer came in Hindi."""
+    if not message.isascii():
+        return False
+    picked = sarvam.choose({"message": message}, {"language": ("Which language is this message written in?", {
+        "english": "English. Spelling mistakes, bad grammar, names and technical terms are fine.",
+        "indian": "Hindi or another Indian language in English letters, alone or mixed with English, such as 'samjhao', 'kya hai' or 'bata do'."})})["language"]
+    return picked["english"] >= 0.5
+
+
 def outline(notes: Notes) -> str:
     """The heading and first words of each page, spread evenly over long notes."""
     pages = [p for p in notes.pages if p.blocks]
@@ -145,6 +155,8 @@ def understand(sarvam: Sarvam, notes: Notes, message: str, earlier: list[tuple[s
             first = last = 0
         if one := named_page(message, numbers):
             first = last = one
+        if m.wrote != "en" and is_english(sarvam, message):
+            m = m.model_copy(update={"wrote": "en"})
         if m.chat and wants_teaching(sarvam, message):
             m = m.model_copy(update={"kind": "question", "question": message})
         if m.chat and not m.reply.strip():

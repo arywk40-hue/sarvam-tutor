@@ -85,7 +85,11 @@ def test_an_answer_from_outside_the_notes_says_so():
 
 @pytest.mark.parametrize("chosen,wrote,asked,answered", [("en", "en", "", "en"), ("en", "hi", "", "hi"), ("ta", "hi", "", "ta"), ("hi", "en", "", "hi"), ("en", "en", "ta", "ta")])
 def test_the_answer_is_in_the_language_the_student_wants(chosen, wrote, asked, answered):
-    assert ask(meaning(wrote=wrote, asked_language=asked), "x?", language=chosen).language == answered
+    assert ask(meaning(wrote=wrote, asked_language=asked), "x kya hai", language=chosen).language == answered
+
+
+def test_an_english_message_taken_for_hindi_still_gets_an_english_answer():
+    assert ask(meaning(wrote="hi"), "can we explain the topic from basic").language == "en"
 
 
 @pytest.mark.parametrize("broken", [{"kind": "small_talk"}, {"kind": "nonsense"}])
