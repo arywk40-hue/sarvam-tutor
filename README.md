@@ -48,7 +48,7 @@ Sarvam's APIs. It is not an official Sarvam product.
 | Video lesson | Working against the live Sarvam API, tried on one Hindi lesson |
 | Class recordings | Working against the live Sarvam API, tried on one ten-second English clip into Hindi. It was ready in 90 seconds |
 | Spoken doubts | Working against the live Sarvam API with synthetic speech: "the learning rate, no sorry, the closed form solution" came out as the question that was meant |
-| Calls with the tutor | Working against the live Sarvam API with synthetic speech, in English and Hindi, for about a minute each. Three of five test calls dropped, most likely because of weak Wi-Fi, so the app now calls back once and carries on. The calling back was tested with a pretend agent. Not yet tried with a real voice |
+| Calls with the tutor | Working on the live site and against the live Sarvam API with synthetic speech, in English and Hindi, for about a minute each. Three of the first five test calls dropped, most likely because of weak Wi-Fi, so the app now calls back once and carries on. The calling back was tested with a pretend agent. Not yet tried with a real voice |
 | Question from a photo | Working against the live Sarvam API, tried on one printed question. Diagrams are not read |
 | Links | Working. Tried on Wikipedia (English, Hindi, Tamil), arXiv, a DOI link, a Nature paper and six public GitHub links |
 | Viva in 11 languages | Working against the live Sarvam API. Marking was tried with synthetic speech, once or twice per language |
