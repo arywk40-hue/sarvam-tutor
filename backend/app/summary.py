@@ -9,7 +9,7 @@ from app.errors import AppError
 from app.llm import Language, Rejected, Source, Strict, check_new, check_subject, check_text, in_language, number, source, write, write_in
 from app.pdf import Page
 from app.sarvam import Sarvam
-from app.tutor import ASIDE, DENIAL, prove
+from app.tutor import DENIAL, prove, without_aside
 from app.viva import usable_pages
 
 SECTIONS = 5
@@ -80,7 +80,7 @@ def _section(sarvam: Sarvam, pages: list[Page], language: Language) -> Section |
 
     def accept(d: DraftSection) -> Section:
         title = d.title.strip().rstrip(".:")
-        texts = [ASIDE.sub("", p.text).strip() for p in d.points]
+        texts = [without_aside(p.text) for p in d.points]
         check_text([title, *texts])
         for t in texts:
             check_subject(t)

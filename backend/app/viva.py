@@ -84,6 +84,7 @@ Reply with JSON only."""
 
 ANSWERS = 0.3  # Prism on live questions: background facts scored 0.04 to 0.10, real parts of the answer 0.55 to 0.96
 NOT_CONTENT = re.compile(r"\W*(table of contents|contents|references|bibliography|index)\b\W*", re.IGNORECASE)
+CONTENTS = re.compile(r"\W*(?:table of )?contents\s*(?:[.:]|$)", re.IGNORECASE)
 
 
 def _answering(sarvam: Sarvam, question: str, points: list[ExpectedPoint]) -> list[ExpectedPoint]:
@@ -123,9 +124,15 @@ def ask_page(sarvam: Sarvam, page: Page, language: Language, asked: list[str], f
     return write(sarvam, SYSTEM, user, "viva_question", SCHEMA, Draft, accept)
 
 
+def _is_list(page: Page) -> bool:
+    """A contents page, an index or a list of references. A cover page often has the contents below the title."""
+    first = page.blocks[0].text
+    return bool(NOT_CONTENT.fullmatch(first)) or (page.words < 250 and any(CONTENTS.match(b.text) for b in page.blocks[:4]))
+
+
 def usable_pages(pages: list[Page], used: list[int], rng: random.Random) -> list[Page]:
     """Pages worth asking about, least-used first, in random order."""
-    usable = [p for p in pages if p.words >= MIN_PAGE_WORDS and not NOT_CONTENT.fullmatch(p.blocks[0].text)]
+    usable = [p for p in pages if p.words >= MIN_PAGE_WORDS and not _is_list(p)]
     if not usable:
         raise AppError(422, "too_little_text", "These pages have too little text to ask a question from.")
     return sorted(usable, key=lambda p: (used.count(p.number), rng.random()))

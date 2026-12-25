@@ -83,7 +83,15 @@ COVERAGE = {
 }
 # "The notes do not state ..." is not an answer, although a checker may agree with it.
 DENIAL = re.compile(r"\b(?:notes|passages?)\b.{0,20}\b(?:do|does|did) ?n[o']t\b|(?:notes|नोट्स).{0,60}नहीं", re.I)
-ASIDE = re.compile(r",?\s*\(?(?:as )?(?:\w+ )?(?:in|by|from) passages? \d+(?:(?:,| and) \d+)*\)?", re.I)
+ASIDE = re.compile(r",?\s*\(?(?:as )?(?:\w+ )?(?:in|by|from) passages? \[?\d+\]?(?:(?:,| and) \[?\d+\]?)*\)?", re.I)
+# "The passage [1] states that ..." in front of a sentence. The student sees no passages.
+OPENING = re.compile(r"^(?:the )?(?:cited )?(?:passages?|notes?)(?: \[?\d+\]?)? (?:clearly )?(?:states?|says?|explains?|shows?|mentions?) that ", re.I)
+
+
+def without_aside(text: str) -> str:
+    text = ASIDE.sub("", text).strip()
+    rest = OPENING.sub("", text)
+    return rest[:1].upper() + rest[1:] if rest != text else text
 
 
 def _candidates(text: str, named: int, cited: dict[int, Passage]) -> list[int]:
@@ -135,7 +143,7 @@ def answer_doubt(sarvam: Sarvam, notes: Notes, question: str, language: Language
 
     def accept(d: DraftAnswer) -> list[Statement]:
         nonlocal gaps
-        texts = [ASIDE.sub("", s.text).strip() for s in d.statements]
+        texts = [without_aside(s.text) for s in d.statements]
         check_text(texts)
         said = [i for i, t in enumerate(texts) if not DENIAL.search(t)]
         if not said:

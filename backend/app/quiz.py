@@ -10,6 +10,7 @@ from app.errors import AppError
 from app.llm import LANGUAGE_RULE, Language, Rejected, Source, Strict, check_new, check_numbers, check_text, in_language, number, source, supported, write, write_in, check_subject
 from app.pdf import Page
 from app.sarvam import Sarvam
+from app.tutor import without_aside
 from app.viva import MAX_PAGE_CHARS, usable_pages
 
 QUESTIONS = 5
@@ -65,6 +66,7 @@ def write_mcq(sarvam: Sarvam, page: Page, language: Language, asked: list[str], 
     cited, text = number([page], MAX_PAGE_CHARS)
 
     def accept(d: DraftMcq) -> Mcq:
+        d.explanation = without_aside(d.explanation)
         check_text([d.topic, d.question, d.explanation, d.correct, *d.wrong])
         check_numbers([d.passage], cited)
         options = [o.strip() for o in (d.correct, *d.wrong)]

@@ -10,7 +10,7 @@ from app.errors import AppError
 from app.llm import Language, Rejected, Source, Strict, check_text, in_language, number, source, write, write_in
 from app.sarvam import Sarvam
 from app.search import Notes
-from app.tutor import ASIDE, DENIAL, MAX_NOTES_CHARS, prove, when_covered
+from app.tutor import DENIAL, MAX_NOTES_CHARS, prove, when_covered, without_aside
 
 MIN_SCENES = 2
 TOPICS = 6
@@ -68,7 +68,7 @@ def write_lesson(sarvam: Sarvam, notes: Notes, topic: str, language: Language) -
         return nothing
 
     def accept(d: DraftLesson) -> list[Scene]:
-        said = [ASIDE.sub("", s.say).strip() for s in d.scenes]
+        said = [without_aside(s.say) for s in d.scenes]
         titles = [s.title.strip().rstrip(".:") for s in d.scenes]
         check_text([*said, *titles])
         keep = [i for i, t in enumerate(said) if not DENIAL.search(t)]
@@ -88,6 +88,7 @@ def write_lesson(sarvam: Sarvam, notes: Notes, topic: str, language: Language) -
 
 NUMBERING = re.compile(r"^\W*(?:[A-Z]\.|\d+(?:\.\d+)*\.?|chapter \d+|unit \d+)\s+", re.I)
 SKIP = re.compile(r"^(?:abstract|summary|exercises?|questions?|activity|references?|contents|index|figure|table|what you have learnt)\b", re.I)
+TITLE = re.compile(r"\b(?:notes|slides|handout)$", re.I)  # the name of the whole document is not a topic
 
 
 def topics(notes: Notes) -> list[str]:
@@ -95,7 +96,7 @@ def topics(notes: Notes) -> list[str]:
     found: dict[str, str] = {}
     for part in notes.parts:
         t = NUMBERING.sub("", " ".join((part.title or "").split())).strip(" .:-?")
-        if not t[-1:].isdigit() and not re.search(r"[_|]", t) and 2 <= len(t.split()) <= 7 and len(t) <= 60 and not SKIP.match(t) and sum(c.isalpha() or c.isspace() for c in t) > .85 * len(t):
+        if not t[-1:].isdigit() and not re.search(r"[_|]", t) and 2 <= len(t.split()) <= 7 and len(t) <= 60 and not SKIP.match(t) and not TITLE.search(t) and sum(c.isalpha() or c.isspace() for c in t) > .85 * len(t):
             found.setdefault(t.casefold(), t.capitalize() if t.isupper() else t)
     names = list(found.values())
     step = max(1, len(names) / TOPICS)
