@@ -28,7 +28,7 @@ GitHub repo, then:
 Built for the Sarvam Year-End Hackathon 2026, track **Learn a New Skill**. This is an independent project that uses
 Sarvam's APIs. It is not an official Sarvam product.
 
-- **Live link:** _to be added_
+- **Live link:** <https://sarvam-tutor.onrender.com> (the free server sleeps when idle, so the first visit can take about a minute)
 - **Demo video:** _to be added_
 
 ## Status
@@ -44,7 +44,7 @@ Sarvam's APIs. It is not an official Sarvam product.
 | Viva in 11 languages | Working against the live Sarvam API. Marking was tried with synthetic speech, once or twice per language |
 | Scanned PDFs | Working against the live Sarvam API, tried on a clean two-page scan and one handwritten page with formulas |
 | Recording | Checked in Chromium with synthetic speech. Not yet checked with a real voice or in Safari |
-| Hosting | One container (`Dockerfile`). The combined server was checked without Docker; the image has not been built yet |
+| Hosting | Live on Render from the `Dockerfile`. Opening a PDF, a Hindi doubt, speech and a spoken viva were checked on the live site |
 | Viva marking compared with our own marking | Planned |
 
 ## Set up
