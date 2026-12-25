@@ -1,0 +1,251 @@
+# Sarvam Tutor
+
+A study app for your own lecture notes. Upload a typed or scanned PDF, or paste a link to a website, research paper or
+GitHub repo, then:
+
+- **Ask a doubt**, typed or spoken, in 11 Indian languages, English included, or a mix. The answer comes only from your notes and every statement
+  links to its page. Choose a brief or detailed answer, and read it or
+  hear it in 11 Indian languages, English included. If the notes don't cover it, the app
+  says so.
+- **Viva Mode** asks a question aloud. You answer aloud, each expected point is marked against the page, and you get spoken
+  feedback and one follow-up on what you missed.
+- **Quiz** gives up to five multiple-choice questions. A second model has to reach the same answer before you see one.
+- **Revise** keeps every question you have answered. Mistakes come back first, right answers come back later, and your mistakes can be printed.
+  Quizzes and mock papers can also be limited to the pages you choose.
+- **One-page revision notes** give the main points of the notes, or of the pages you choose, in up to five short sections. A second model
+  checks each point against its page. They can be read aloud and printed, and they stay in the browser.
+- **Video lesson** explains a topic in about a minute. Each scene has a title, Bulbul's narration and captions, and zooms into
+  the passage of the notes it comes from. The lesson can be saved as a video file.
+- **Mock paper** is a timed exam written from the notes: short (20 marks), full (40 marks), entrance style (+4 for a right
+  choice, −1 for a wrong one) or your own, where you set the questions, the time and the marks. If the connection drops, the
+  answers stay in the browser and are handed in when it is back. The server keeps the clock and the answers. A question grid shows what is answered or marked
+  for review, and the paper hands itself in at zero. The result gives marks per section, time per question, the page behind
+  each answer and what to revise, and the same paper can be sat again.
+- Doubts, lessons, viva, quiz and mock paper all work in the language you pick: English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi,
+  Odia, Punjabi, Tamil or Telugu.
+- **Progress** lists your weakest topics first, with a button to practise that page again.
+
+Built for the Sarvam Year-End Hackathon 2026, track **Learn a New Skill**. This is an independent project that uses
+Sarvam's APIs. It is not an official Sarvam product.
+
+- **Live link:** _to be added_
+- **Demo video:** _to be added_
+
+## Status
+
+| Part | State |
+| --- | --- |
+| Typed PDFs, doubts, viva, quiz, translation, speech, progress | Working against the live Sarvam API |
+| Mock paper | Working against the live Sarvam API; the spoken answers and time-up were tested with fake replies |
+| Video lesson | Built and tested with fake replies; not yet run against the live API |
+| Question from a photo | Built and tested with fake replies; not yet run against the live API. Diagrams are not read |
+| Links | Working. Tried on Wikipedia (English, Hindi, Tamil), arXiv, a DOI link, a Nature paper and six public GitHub links |
+| Viva in 11 languages | Working against the live Sarvam API. Marking was tried with synthetic speech, once or twice per language |
+| Scanned PDFs | Working against the live Sarvam API, tried on a clean two-page scan |
+| Recording | Checked in Chromium with synthetic speech. Not yet checked with a real voice or in Safari |
+| Hosting | One container (`Dockerfile`). The combined server was checked without Docker; the image has not been built yet |
+| Viva marking compared with our own marking | Planned |
+
+## Set up
+
+You need Python 3.12 or later, Node.js 22 or later and a [Sarvam API key](https://indus.sarvam.ai/key-management).
+
+```bash
+cp .env.example .env        # then put your key in SARVAM_API_KEY
+```
+
+Backend, in one terminal:
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/uvicorn app.main:app --reload
+```
+
+Frontend, in a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open <http://localhost:5173>.
+
+To check your key with two real questions, which spends a little credit:
+
+```bash
+(cd backend && .venv/bin/python scripts/first_call.py)
+```
+
+### Tests
+
+The tests use fake providers, so they need no key and spend no credits.
+
+```bash
+(cd backend && .venv/bin/python -m pytest)
+(cd frontend && npm test && npm run build)
+```
+
+`eval/claude_test.py` is a second kind of test. Claude Opus, through the Claude Code command line, stands in for Sarvam,
+plays a student and checks what the app shows against the notes. It finds mistakes in our prompts, checks and marking. It
+does not measure Sarvam's models or real voice. It needs a signed-in Claude Code and uses that plan's limits.
+
+```bash
+(cd backend && .venv/bin/python ../eval/claude_test.py ../eval/intro_ml.pdf)
+```
+
+### Put it online
+
+On [Render](https://render.com), choose New > Blueprint, pick this repo and paste your Sarvam key when asked. `render.yaml` holds
+the rest. The free plan sleeps after 15 idle minutes, takes about a minute to wake, and forgets uploaded notes when it sleeps.
+
+On any other host: `Dockerfile` builds one container with the site and the API. Give the host `SARVAM_API_KEY` as a secret, use `https` (the
+microphone needs it) and run exactly one copy, because notes live in memory. The container limits each visitor to 60 paid
+requests a minute and everyone together to 1,500 a day. Change that with `REQUESTS_PER_MINUTE` and `REQUESTS_PER_DAY`.
+
+## Architecture
+
+[DESIGN.md](DESIGN.md) has the high-level and low-level design with diagrams.
+
+```text
+React + Vite ── /api ──> FastAPI
+                            ├── PyMuPDF ............... typed pages: text blocks with positions
+                            ├── link reader ........... websites, papers and GitHub repos, only public addresses
+                            ├── Document AI ........... scanned pages: text blocks with positions
+                            │        └─> numbered passages, each tied to its page and place
+                            ├── our search ............ keywords + meaning, merged; finds the right parts of long notes
+                            │        └─ EmbeddingGemma 2 on Sarvam ... vectors for search by meaning
+                            ├── Sarvam 105B ........... writes questions, answers and quizzes that cite passage numbers
+                            ├── our checks ............ schema, passage numbers, repeats; up to 3 tries
+                            ├── Sarvam Prism .......... does the passage support this? is the doubt covered? marks the viva
+                            ├── Saaras ................ speech to text
+                            ├── Bulbul ................ text to speech
+                            └── Mayura ................ translates checked answers
+```
+
+- `backend/app/sarvam.py` is the only file that calls Sarvam. The API key stays on the backend.
+- `backend/app/llm.py` holds the shared write, check and retry loop. `viva.py`, `tutor.py` and `quiz.py` use it, and
+  `paper.py` builds a timed paper from the viva and quiz writers. `summary.py` writes the revision notes. `lesson.py` writes and checks the
+  scenes of a video lesson, and the browser draws them (`stage.ts`, `Player.tsx`).
+- The model cites a passage number, never a quote, so the quote shown is always the page's own text.
+- `backend/app/github.py` joins a public repo's README and up to 10 of its PDFs into one set of notes. It never reads code. A link
+  to a folder, a PDF or a `.md` file uses only that.
+- `backend/app/web.py` turns a link into notes. A paper's page leads to its PDF; an article becomes clean pages with the site's
+  own text. Every address and redirect is checked, so a link can't reach private machines.
+- Languages other than English and Hindi are written and checked in English. Only the checked text is translated, in one
+  request per question.
+- `backend/app/search.py` picks the 8 best parts of long notes for a doubt. It merges BM25 keyword ranking with embedding
+  ranking (reciprocal rank fusion) and always keeps a part whose heading the student names. If embeddings fail, keywords
+  still work.
+- The answer is written while Prism checks whether the notes cover the doubt, so that check adds no waiting. If the model
+  gives a wrong passage number, our code tries the closest passage too, and Prism must still approve it.
+- Prism marks each viva point as covered, partial or missed. Our code works out the score and writes the feedback. If
+  Prism has no clear favourite, the point is shown as "Couldn't judge" and left out of the score.
+- `backend/app/store.py` keeps everything in memory. It is gone when the server restarts.
+- `frontend/src/cards.ts` and `Revise.tsx` keep every answered question for revision. Mistakes are due at once, right answers after 1, 3, 7, 16 and 35 days. This runs in the browser and makes no Sarvam calls. Mistakes can be printed.
+- `frontend/src/memory.ts` remembers the notes in the student's browser. A refresh brings back the work, even a running mock paper. After a server restart the notes are added again and the progress is kept.
+
+## Sarvam products used
+
+| Product | Used for |
+| --- | --- |
+| Sarvam 105B (`sarvam-105b`) | Writing questions, answers, quizzes and lesson scripts |
+| Sarvam Prism (`sarvam-prism`) | Checking citations and quiz keys, marking viva answers, spotting doubts the notes don't cover |
+| Token Factory (`embeddinggemma-2`, an open embedding model) | Finding the right part of long notes, also when a Hindi doubt meets English notes, and spotting reworded repeats in a mock paper |
+| Saaras (`saaras:v4`, `codemix`) | Spoken doubts and viva answers |
+| Bulbul (`bulbul:v4-flash`) | Reading questions, feedback and answers aloud, and narrating lessons |
+| Sarvam Translate (`mayura:v1`) | Doubts, viva and quizzes in other languages, and English parts of Hindi replies |
+| Document AI (Parse) | Scanned pages, and questions photographed from a book |
+
+## Results
+
+**Doubts.** We asked the 72 held-out questions from our earlier project before and after bringing its search design over
+(23 December 2026, live API, one run each, two questions at a time). The long PDF is the same notes hidden among 110 pages
+of unrelated text. Settings were tuned on the separate `dev` questions only.
+
+| | Long PDF, before | Long PDF, after | Short PDF, before | Short PDF, after |
+| --- | --- | --- | --- | --- |
+| Answer cites a right page | 32 of 50 | **47 of 50** | 33 of 50 | **44 of 50** |
+| Every needed page cited | 27 of 50 | **45 of 50** | 30 of 50 | **43 of 50** |
+| Wrongly said "not in your notes" | 6 of 50 | 2 of 50 | 3 of 50 | 4 of 50 |
+| Failed with an error, all questions | 12 of 72 | 1 of 72 | 14 of 72 | 2 of 72 |
+| Off-topic questions refused | 14 of 14 | 14 of 14 | 14 of 14 | 14 of 14 |
+| Vague questions not guessed at | 8 of 8 | 7 of 8 | 8 of 8 | 8 of 8 |
+| Median time for an answer | 1.10 s | **0.68 s** | 0.90 s | **0.69 s** |
+
+This checks citations, not whether every sentence is right. The notes are synthetic and the questions follow templates, so
+real notes may do worse. Most remaining misses ask about the axis of a drawn figure. Indexing took 5.7 s for the long PDF
+and 0.9 s for the short one, once per upload. Every answer is in `eval/results/`. To run it again, which spends credits:
+
+```bash
+(cd backend && .venv/bin/python ../eval/bench_doubts.py --set dev)
+```
+
+Later the same day we made the fact check stricter, after it let one wrong word through on a real textbook chapter. A rerun
+of the short PDF gave 45 of 50 on a right page, 43 of 50 with every page, 1 wrongly refused, 4 errors in 72 and a median of
+0.82 s. The long PDF was not rerun.
+
+**Viva marking.** _To be added after comparing the model's marks with our own hand marking._
+
+## Scaling
+
+The first limit is not this server. It is Sarvam's rate limit, about 60 writing calls a minute for one account, and one
+doubt needs one writing call. A bigger server or more servers do not raise it.
+
+`backend/app/pace.py` is a queue in front of Sarvam. Before it, a crowd got errors. Now later calls wait for their turn, and
+a queue that is too long is refused at once. Pages that need no model use no thread, so waiting requests do not hold them up.
+
+`eval/load_test.py` measures this with a fake Sarvam that has the same limits and 2.5 second replies. It does not measure
+the live API. Everyone asks one doubt at the same moment, on an 8-core laptop:
+
+| Students | Answered without the queue | Answered with the queue | Typical wait with the queue |
+|---|---|---|---|
+| 50 | 50 | 50 | 4 s |
+| 100 | 20 | 100 | 61 s |
+| 200 | 0 | 190 | 132 s |
+
+- **Students at the same time** also depends on memory. One set of notes takes about the size of its PDF plus 1.5 MB. The free Render
+  setup keeps 200 MB, which is an estimate of 80 students with 1 MB PDFs, or 17 with 10 MB ones. Above that, the notes unused for the
+  longest time leave the server. The student's browser adds them again, but open questions are lost.
+- **Vertical scaling** (a bigger server) works today: raise `MAX_NOTES_MB` for more memory and `THREADS` for more waiting requests.
+- **More calls** need a higher Sarvam plan. Then raise `CHAT_PER_MINUTE`, `JUDGE_PER_MINUTE` and `EMBED_PER_MINUTE`.
+- **Horizontal scaling** (more servers) is designed but not built. Notes and answers live in one server's memory, so today only one
+  copy can run. The steps are: move `store.py` to Redis and the PDFs to file storage, move the queue and the visitor limits to
+  Redis so that all copies share them, then put a load balancer in front. The routes only use `Store`, but they change the
+  objects it returns, so each change would have to be saved back.
+
+## Limitations
+
+- A video lesson shows pages, titles and captions, not generated pictures or animation. Saving one takes as long as playing it.
+  Video lessons were tested with fake replies only, not yet with the live Sarvam API.
+- A mock paper takes 10 to 50 seconds to write. It can have fewer questions than planned when some fail the checks, and its
+  marks are then lower than 20, 40 or 60. Marks are not a rank or a predicted exam score.
+- Prism and 105B can both be wrong. Checking lowers the chance of a bad citation or mark but does not remove it.
+- Translations are not checked against the page. The original answer is.
+- Scans are read up to 20 pages at a time, and each page is billed. Pictures and graphs are left out, because the text
+  Document AI returns for them is a description, not something written on the page.
+- For long notes, a doubt is answered from the 8 best parts, about a page each. A question about the whole document, such
+  as "summarise everything", sees only those.
+- GitHub links work for public repos only. GitHub allows 60 open requests an hour from one server and a repo takes 2, so a
+  busy public server can open about 30 repos an hour.
+- Links work for public pages with their text in the HTML. Pages behind a login, paywall or bot check, pages built only by
+  JavaScript, and videos don't work. Tables and pictures on web pages are left out.
+- Malayalam and Odia use a general voice, because Bulbul v4 Flash has no voice made for them.
+- Answers stop at 28 seconds, because the speech-to-text call accepts clips up to 30 seconds.
+- Recording needs `localhost` or an `https` address. Browsers block the microphone on plain `http` sites.
+- There are no accounts. Anyone who has a document's random ID can open it until the server restarts.
+- Revision notes on long PDFs are written from an even sample of the pages, and the app says how many. They have not run against the live API yet.
+- The browser keeps a copy of the PDF. On a shared computer, use Change notes, then Forget these notes and my progress.
+- After a server restart, earlier questions, answers and an unfinished mock paper are lost, and scanned pages must be read again.
+
+## Earlier work
+
+This project reuses parts of our earlier [Course Companion](https://github.com/arywk40-hue/Multimodal-2026): PDF text
+extraction, the search design, the brief and detailed modes, the cited-page viewer, the voice recorder, the rules for
+writing quiz questions and its test questions. [REUSED.md](REUSED.md) lists each file and what changed.
+
+## AI assistance
+
+Claude Code (Claude Opus 5.6) helped plan, write and test the code. The team reviews and commits it.

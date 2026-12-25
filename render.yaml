@@ -1,0 +1,14 @@
+# Free hosting on Render, built from the Dockerfile. Render asks for SARVAM_API_KEY when you create it.
+services:
+  - type: web
+    name: sarvam-tutor
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: MAX_NOTES_MB
+        value: "200"  # the free plan has 512 MB of memory, and the app itself needs about 160
