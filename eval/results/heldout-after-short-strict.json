@@ -1,0 +1,2238 @@
+{
+ "set": "heldout",
+ "pages": 21,
+ "summary": {
+  "answered_from_right_page": "45/50",
+  "every_gold_page_cited": "43/50",
+  "wrongly_refused": "1/50",
+  "off_material_refused": "14/14",
+  "vague_not_guessed": "8/8",
+  "seconds_median": 0.82,
+  "seconds_p90": 1.11,
+  "seconds_max": 2.68,
+  "prepare_seconds": 0.88,
+  "calls": {
+   "choose": {
+    "count": 72,
+    "median": 0.13
+   },
+   "json": {
+    "count": 84,
+    "median": 0.49
+   },
+   "probability": {
+    "count": 67,
+    "median": 0.12
+   }
+  },
+  "errors": "4/72"
+ },
+ "rows": [
+  {
+   "id": "h001",
+   "type": "direct",
+   "question": "Define decision boundary.",
+   "seconds": 1.06,
+   "error": null,
+   "found": true,
+   "want": [
+    12
+   ],
+   "got": [
+    12
+   ],
+   "answer": [
+    "A decision boundary is the surface where a classifier switches from predicting one class to another.",
+    "For logistic regression with two features the boundary is a straight line where the probability equals 0.5."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.36
+    ],
+    [
+     "json",
+     0.56
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h002",
+   "type": "direct",
+   "question": "Explain what k-nearest neighbors means in this course.",
+   "seconds": 0.89,
+   "error": null,
+   "found": true,
+   "want": [
+    13
+   ],
+   "got": [
+    13
+   ],
+   "answer": [
+    "K-nearest neighbors classifies a point by the majority class among the k training points closest to it.",
+    "It has no training phase, because it stores the data and computes distances only at prediction time."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.36
+    ],
+    [
+     "json",
+     0.67
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h003",
+   "type": "direct",
+   "question": "What is entropy?",
+   "seconds": 0.67,
+   "error": null,
+   "found": true,
+   "want": [
+    14
+   ],
+   "got": [
+    14
+   ],
+   "answer": [
+    "Entropy measures the impurity or uncertainty of a set of labels as minus the sum of p log2 p over the classes.",
+    "A set with only one class has entropy 0, and a two-class set split evenly has entropy 1 bit."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.2
+    ],
+    [
+     "json",
+     0.45
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h004",
+   "type": "direct",
+   "question": "Define information gain.",
+   "seconds": 0.68,
+   "error": null,
+   "found": true,
+   "want": [
+    15
+   ],
+   "got": [
+    15
+   ],
+   "answer": [
+    "Information gain is the reduction in entropy obtained by splitting a set on a feature.",
+    "Decision trees choose the split with the highest information gain at each node."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.41
+    ],
+    [
+     "probability",
+     0.1
+    ]
+   ]
+  },
+  {
+   "id": "h005",
+   "type": "direct",
+   "question": "Explain what decision tree means in this course.",
+   "seconds": 0.73,
+   "error": null,
+   "found": true,
+   "want": [
+    16
+   ],
+   "got": [
+    16
+   ],
+   "answer": [
+    "A decision tree predicts by asking a sequence of yes or no questions about the features, following one branch at each question.",
+    "Each internal node tests one feature and each leaf holds a prediction."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.44
+    ],
+    [
+     "probability",
+     0.19
+    ]
+   ]
+  },
+  {
+   "id": "h006",
+   "type": "direct",
+   "question": "What is naive bayes?",
+   "seconds": 0.71,
+   "error": null,
+   "found": true,
+   "want": [
+    17
+   ],
+   "got": [
+    17
+   ],
+   "answer": [
+    "Naive Bayes classifies with Bayes' rule under the assumption that features are independent given the class.",
+    "The class score is the prior probability multiplied by the likelihood of each feature."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.49
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h007",
+   "type": "direct",
+   "question": "Define support vector machine.",
+   "seconds": 0.57,
+   "error": null,
+   "found": true,
+   "want": [
+    18
+   ],
+   "got": [
+    18
+   ],
+   "answer": [
+    "A support vector machine finds the separating hyperplane with the largest margin between the classes.",
+    "The support vectors are the training points closest to the boundary and they alone define it."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.34
+    ],
+    [
+     "probability",
+     0.13
+    ]
+   ]
+  },
+  {
+   "id": "h008",
+   "type": "direct",
+   "question": "Explain what k-means clustering means in this course.",
+   "seconds": 0.75,
+   "error": null,
+   "found": true,
+   "want": [
+    19
+   ],
+   "got": [
+    19
+   ],
+   "answer": [
+    "K-means clustering groups unlabeled points into k clusters by assigning each point to the nearest centroid and recomputing the centroids.",
+    "The algorithm repeats the assignment and update steps until the assignments stop changing."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.42
+    ],
+    [
+     "probability",
+     0.23
+    ]
+   ]
+  },
+  {
+   "id": "h009",
+   "type": "direct",
+   "question": "What is principal component analysis?",
+   "seconds": 0.65,
+   "error": null,
+   "found": true,
+   "want": [
+    20
+   ],
+   "got": [
+    20
+   ],
+   "answer": [
+    "Principal component analysis reduces dimensionality by projecting the data onto the directions of greatest variance.",
+    "The first principal component is the direction that captures the most variance in the data."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.15
+    ],
+    [
+     "json",
+     0.44
+    ],
+    [
+     "probability",
+     0.1
+    ]
+   ]
+  },
+  {
+   "id": "h010",
+   "type": "direct",
+   "question": "Define neural network.",
+   "seconds": 0.58,
+   "error": null,
+   "found": true,
+   "want": [
+    21
+   ],
+   "got": [
+    21
+   ],
+   "answer": [
+    "A neural network is a stack of layers of units, each computing a weighted sum of its inputs followed by a nonlinear activation."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.36
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h011",
+   "type": "multi_source",
+   "question": "How do decision boundary and k-nearest neighbors differ?",
+   "seconds": 0.83,
+   "error": null,
+   "found": true,
+   "want": [
+    12,
+    13
+   ],
+   "got": [
+    12,
+    13
+   ],
+   "answer": [
+    "A decision boundary is the surface where a classifier switches from predicting one class to another.",
+    "K-nearest neighbors classifies a point by the majority class among the k training points closest to it.",
+    "K-nearest neighbors has no training phase, because it stores the data and computes distances only at prediction time."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.54
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h012",
+   "type": "multi_source",
+   "question": "How do k-nearest neighbors and entropy differ?",
+   "seconds": 0.89,
+   "error": null,
+   "found": true,
+   "want": [
+    13,
+    14
+   ],
+   "got": [
+    13,
+    14
+   ],
+   "answer": [
+    "K-nearest neighbors classifies a point by the majority class among the k training points closest to it.",
+    "K-nearest neighbors has no training phase, because it stores the data and computes distances only at prediction time.",
+    "Entropy measures the impurity or uncertainty of a set of labels as minus the sum of p log2 p over the classes.",
+    "A set with only one class has entropy 0, and a two-class set split evenly has entropy 1 bit."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.6
+    ],
+    [
+     "probability",
+     0.17
+    ]
+   ]
+  },
+  {
+   "id": "h013",
+   "type": "multi_source",
+   "question": "How do entropy and information gain differ?",
+   "seconds": 0.66,
+   "error": null,
+   "found": true,
+   "want": [
+    14,
+    15
+   ],
+   "got": [
+    14,
+    15
+   ],
+   "answer": [
+    "Entropy measures the impurity or uncertainty of a set of labels as minus the sum of p log2 p over the classes.",
+    "Information gain is the reduction in entropy obtained by splitting a set on a feature."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.46
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h014",
+   "type": "multi_source",
+   "question": "How do information gain and decision tree differ?",
+   "seconds": 1.17,
+   "error": null,
+   "found": true,
+   "want": [
+    15,
+    16
+   ],
+   "got": [
+    15,
+    16
+   ],
+   "answer": [
+    "Information gain is the reduction in entropy obtained by splitting a set on a feature.",
+    "A decision tree predicts by asking a sequence of yes or no questions about the features, following one branch at each question."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.52
+    ],
+    [
+     "json",
+     0.42
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h015",
+   "type": "multi_source",
+   "question": "How do decision tree and naive bayes differ?",
+   "seconds": 0.82,
+   "error": null,
+   "found": true,
+   "want": [
+    16,
+    17
+   ],
+   "got": [
+    16,
+    17
+   ],
+   "answer": [
+    "A decision tree predicts by asking a sequence of yes or no questions about the features, following one branch at each question.",
+    "Each internal node tests one feature and each leaf holds a prediction.",
+    "Naive Bayes classifies with Bayes' rule under the assumption that features are independent given the class.",
+    "The class score is the prior probability multiplied by the likelihood of each feature."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.57
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h016",
+   "type": "multi_source",
+   "question": "How do naive bayes and support vector machine differ?",
+   "seconds": 0.68,
+   "error": null,
+   "found": true,
+   "want": [
+    17,
+    18
+   ],
+   "got": [
+    17,
+    18
+   ],
+   "answer": [
+    "Naive Bayes classifies with Bayes' rule under the assumption that features are independent given the class.",
+    "A support vector machine finds the separating hyperplane with the largest margin between the classes."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.18
+    ],
+    [
+     "json",
+     0.43
+    ],
+    [
+     "probability",
+     0.13
+    ]
+   ]
+  },
+  {
+   "id": "h017",
+   "type": "multi_source",
+   "question": "How do support vector machine and k-means clustering differ?",
+   "seconds": 0.85,
+   "error": null,
+   "found": true,
+   "want": [
+    18,
+    19
+   ],
+   "got": [
+    18,
+    19
+   ],
+   "answer": [
+    "A support vector machine finds the separating hyperplane with the largest margin between the classes.",
+    "K-means clustering groups unlabeled points into k clusters by assigning each point to the nearest centroid and recomputing the centroids."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.63
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h018",
+   "type": "multi_source",
+   "question": "How do k-means clustering and principal component analysis differ?",
+   "seconds": 0.79,
+   "error": null,
+   "found": true,
+   "want": [
+    19,
+    20
+   ],
+   "got": [
+    19,
+    20
+   ],
+   "answer": [
+    "K-means clustering groups unlabeled points into k clusters by assigning each point to the nearest centroid and recomputing the centroids.",
+    "Principal component analysis reduces dimensionality by projecting the data onto the directions of greatest variance."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.11
+    ],
+    [
+     "json",
+     0.5
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h019",
+   "type": "multi_source",
+   "question": "How do principal component analysis and neural network differ?",
+   "seconds": 0.69,
+   "error": null,
+   "found": true,
+   "want": [
+    20,
+    21
+   ],
+   "got": [
+    20,
+    21
+   ],
+   "answer": [
+    "Principal component analysis reduces dimensionality by projecting the data onto the directions of greatest variance.",
+    "A neural network is a stack of layers of units, each computing a weighted sum of its inputs followed by a nonlinear activation."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.47
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h020",
+   "type": "multi_source",
+   "question": "How do neural network and decision boundary differ?",
+   "seconds": 0.68,
+   "error": null,
+   "found": true,
+   "want": [
+    12,
+    21
+   ],
+   "got": [
+    12,
+    21
+   ],
+   "answer": [
+    "A neural network is a stack of layers of units, each computing a weighted sum of its inputs followed by a nonlinear activation.",
+    "A decision boundary is the surface where a classifier switches from predicting one class to another."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.2
+    ],
+    [
+     "json",
+     0.45
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h021",
+   "type": "diagram",
+   "question": "In the figure about decision boundary, what is on the horizontal axis?",
+   "seconds": 1.36,
+   "error": null,
+   "found": true,
+   "want": [
+    12
+   ],
+   "got": [
+    12
+   ],
+   "answer": [
+    "The figure shows a straight decision boundary separating two classes."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.67
+    ],
+    [
+     "probability",
+     0.11
+    ],
+    [
+     "json",
+     0.31
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h022",
+   "type": "diagram",
+   "question": "In the figure about k-nearest neighbors, what is on the horizontal axis?",
+   "seconds": 1.79,
+   "error": "no_answer",
+   "found": false,
+   "want": [
+    13
+   ],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.34
+    ],
+    [
+     "probability",
+     0.2
+    ],
+    [
+     "json",
+     0.42
+    ],
+    [
+     "probability",
+     0.11
+    ],
+    [
+     "json",
+     0.41
+    ],
+    [
+     "probability",
+     0.13
+    ]
+   ]
+  },
+  {
+   "id": "h023",
+   "type": "diagram",
+   "question": "In the figure about entropy, what is on the horizontal axis?",
+   "seconds": 0.82,
+   "error": null,
+   "found": true,
+   "want": [
+    14
+   ],
+   "got": [
+    14
+   ],
+   "answer": [
+    "The figure shows entropy of a two-class set peaks at probability 0.5."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.19
+    ],
+    [
+     "json",
+     0.56
+    ],
+    [
+     "probability",
+     0.16
+    ]
+   ]
+  },
+  {
+   "id": "h024",
+   "type": "diagram",
+   "question": "In the figure about information gain, what is on the horizontal axis?",
+   "seconds": 0.96,
+   "error": null,
+   "found": true,
+   "want": [
+    15
+   ],
+   "got": [
+    15
+   ],
+   "answer": [
+    "Information gain is the reduction in entropy obtained by splitting a set on a feature.",
+    "Decision trees choose the split with the highest information gain at each node.",
+    "Figure 14 shows information gain of three candidate splits."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.76
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h025",
+   "type": "diagram",
+   "question": "In the figure about decision tree, what is on the horizontal axis?",
+   "seconds": 2.68,
+   "error": "no_answer",
+   "found": false,
+   "want": [
+    16
+   ],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.14
+    ],
+    [
+     "json",
+     0.64
+    ],
+    [
+     "probability",
+     0.12
+    ],
+    [
+     "json",
+     1.23
+    ],
+    [
+     "probability",
+     0.12
+    ],
+    [
+     "json",
+     0.36
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h026",
+   "type": "diagram",
+   "question": "In the figure about naive bayes, what is on the horizontal axis?",
+   "seconds": 1.2,
+   "error": null,
+   "found": false,
+   "want": [
+    17
+   ],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.27
+    ],
+    [
+     "json",
+     0.83
+    ],
+    [
+     "probability",
+     0.17
+    ]
+   ]
+  },
+  {
+   "id": "h027",
+   "type": "diagram",
+   "question": "In the figure about support vector machine, what is on the horizontal axis?",
+   "seconds": 1.84,
+   "error": "no_answer",
+   "found": false,
+   "want": [
+    18
+   ],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.55
+    ],
+    [
+     "probability",
+     0.11
+    ],
+    [
+     "json",
+     0.29
+    ],
+    [
+     "probability",
+     0.21
+    ],
+    [
+     "json",
+     0.42
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h028",
+   "type": "diagram",
+   "question": "In the figure about k-means clustering, what is on the horizontal axis?",
+   "seconds": 0.62,
+   "error": null,
+   "found": true,
+   "want": [
+    19
+   ],
+   "got": [
+    19
+   ],
+   "answer": [
+    "Feature x1",
+    "Feature x2"
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.41
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h029",
+   "type": "diagram",
+   "question": "In the figure about principal component analysis, what is on the horizontal axis?",
+   "seconds": 0.85,
+   "error": null,
+   "found": true,
+   "want": [
+    20
+   ],
+   "got": [
+    20
+   ],
+   "answer": [
+    "Principal component analysis reduces dimensionality by projecting the data onto the directions of greatest variance.",
+    "The first principal component is the direction that captures the most variance in the data."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.14
+    ],
+    [
+     "json",
+     0.63
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h030",
+   "type": "diagram",
+   "question": "In the figure about neural network, what is on the horizontal axis?",
+   "seconds": 2.03,
+   "error": "no_answer",
+   "found": false,
+   "want": [
+    21
+   ],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.59
+    ],
+    [
+     "probability",
+     0.11
+    ],
+    [
+     "json",
+     0.62
+    ],
+    [
+     "probability",
+     0.1
+    ],
+    [
+     "json",
+     0.42
+    ],
+    [
+     "probability",
+     0.1
+    ]
+   ]
+  },
+  {
+   "id": "h031",
+   "type": "prerequisite",
+   "question": "What should I understand before learning decision boundary, and how does logistic regression relate to it?",
+   "seconds": 0.78,
+   "error": null,
+   "found": true,
+   "want": [
+    11,
+    12
+   ],
+   "got": [
+    2,
+    11,
+    12
+   ],
+   "answer": [
+    "Linear regression models a numeric target as a weighted sum of input features plus a bias term.",
+    "Logistic regression predicts the probability of a binary class by passing a linear score through the sigmoid function.",
+    "A decision boundary is the surface where a classifier switches from predicting one class to another."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.55
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h032",
+   "type": "prerequisite",
+   "question": "What should I understand before learning information gain, and how does entropy relate to it?",
+   "seconds": 0.8,
+   "error": null,
+   "found": true,
+   "want": [
+    14,
+    15
+   ],
+   "got": [
+    14,
+    15
+   ],
+   "answer": [
+    "Entropy measures the impurity or uncertainty of a set of labels as minus the sum of p log2 p over the classes.",
+    "Information gain is the reduction in entropy obtained by splitting a set on a feature."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.14
+    ],
+    [
+     "json",
+     0.55
+    ],
+    [
+     "probability",
+     0.1
+    ]
+   ]
+  },
+  {
+   "id": "h033",
+   "type": "prerequisite",
+   "question": "What should I understand before learning decision tree, and how does information gain relate to it?",
+   "seconds": 0.9,
+   "error": null,
+   "found": true,
+   "want": [
+    15,
+    16
+   ],
+   "got": [
+    15,
+    16
+   ],
+   "answer": [
+    "A decision tree predicts by asking a sequence of yes or no questions about the features, following one branch at each question.",
+    "Information gain is the reduction in entropy obtained by splitting a set on a feature.",
+    "Decision trees choose the split with the highest information gain at each node."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.28
+    ],
+    [
+     "json",
+     0.68
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h034",
+   "type": "prerequisite",
+   "question": "What should I understand before learning support vector machine, and how does decision boundary relate to it?",
+   "seconds": 0.76,
+   "error": null,
+   "found": true,
+   "want": [
+    12,
+    18
+   ],
+   "got": [
+    12,
+    18
+   ],
+   "answer": [
+    "A decision boundary is the surface where a classifier switches from predicting one class to another.",
+    "A support vector machine finds the separating hyperplane with the largest margin between the classes.",
+    "The support vectors are the training points closest to the boundary and they alone define it."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.51
+    ],
+    [
+     "probability",
+     0.14
+    ]
+   ]
+  },
+  {
+   "id": "h035",
+   "type": "prerequisite",
+   "question": "What should I understand before learning k-means clustering, and how does k-nearest neighbors relate to it?",
+   "seconds": 1.11,
+   "error": null,
+   "found": true,
+   "want": [
+    13,
+    19
+   ],
+   "got": [
+    13
+   ],
+   "answer": [
+    "K-nearest neighbors classifies a point by the majority class among the k training points closest to it.",
+    "K-nearest neighbors has no training phase, because it stores the data and computes distances only at prediction time."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.88
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h036",
+   "type": "prerequisite",
+   "question": "What should I understand before learning neural network, and how does gradient descent relate to it?",
+   "seconds": 0.82,
+   "error": null,
+   "found": true,
+   "want": [
+    4,
+    21
+   ],
+   "got": [
+    2,
+    4,
+    21
+   ],
+   "answer": [
+    "Linear regression models a numeric target as a weighted sum of input features plus a bias term.",
+    "Gradient descent minimises a loss function by repeatedly moving the parameters a small step in the direction opposite to the gradient.",
+    "Training adjusts the weights by gradient descent, using gradients computed with backpropagation."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.59
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h037",
+   "type": "prerequisite",
+   "question": "How does logistic regression connect to decision boundary?",
+   "seconds": 0.73,
+   "error": null,
+   "found": true,
+   "want": [
+    11,
+    12
+   ],
+   "got": [
+    11,
+    12
+   ],
+   "answer": [
+    "Logistic regression predicts the probability of a binary class by passing a linear score through the sigmoid function.",
+    "A decision boundary is the surface where a classifier switches from predicting one class to another.",
+    "For logistic regression with two features the boundary is a straight line where the probability equals 0.5."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.48
+    ],
+    [
+     "probability",
+     0.15
+    ]
+   ]
+  },
+  {
+   "id": "h038",
+   "type": "prerequisite",
+   "question": "How does entropy connect to information gain?",
+   "seconds": 0.75,
+   "error": null,
+   "found": true,
+   "want": [
+    14,
+    15
+   ],
+   "got": [
+    14,
+    15
+   ],
+   "answer": [
+    "Entropy measures the impurity or uncertainty of a set of labels as minus the sum of p log2 p over the classes.",
+    "Information gain is the reduction in entropy obtained by splitting a set on a feature."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.52
+    ],
+    [
+     "probability",
+     0.1
+    ]
+   ]
+  },
+  {
+   "id": "h039",
+   "type": "prerequisite",
+   "question": "How does information gain connect to decision tree?",
+   "seconds": 0.9,
+   "error": null,
+   "found": true,
+   "want": [
+    15,
+    16
+   ],
+   "got": [
+    15
+   ],
+   "answer": [
+    "Information gain is the reduction in entropy obtained by splitting a set on a feature.",
+    "Decision trees choose the split with the highest information gain at each node."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.59
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h040",
+   "type": "prerequisite",
+   "question": "How does decision boundary connect to support vector machine?",
+   "seconds": 0.89,
+   "error": null,
+   "found": true,
+   "want": [
+    12,
+    18
+   ],
+   "got": [
+    12,
+    18
+   ],
+   "answer": [
+    "A decision boundary is the surface where a classifier switches from predicting one class to another.",
+    "A support vector machine finds the separating hyperplane with the largest margin between the classes."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.11
+    ],
+    [
+     "json",
+     0.62
+    ],
+    [
+     "probability",
+     0.16
+    ]
+   ]
+  },
+  {
+   "id": "h041",
+   "type": "numerical",
+   "question": "A boundary is the line x1 + x2 = 4. What is x1 + x2 for the point (3, 2), and on which side of the boundary does it lie?",
+   "seconds": 0.87,
+   "error": null,
+   "found": true,
+   "want": [
+    12
+   ],
+   "got": [
+    12
+   ],
+   "answer": [
+    "A decision boundary is the surface where a classifier switches from predicting one class to another.",
+    "For logistic regression with two features the boundary is a straight line where the probability equals 0.5.",
+    "3 + 2 = 5, which is greater than 4, so the point lies on the positive side."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.52
+    ],
+    [
+     "probability",
+     0.16
+    ]
+   ]
+  },
+  {
+   "id": "h042",
+   "type": "numerical",
+   "question": "With k = 3 the nearest neighbors have classes A, B and A. Which class is predicted?",
+   "seconds": 0.81,
+   "error": null,
+   "found": true,
+   "want": [
+    13
+   ],
+   "got": [
+    13
+   ],
+   "answer": [
+    "K-nearest neighbors classifies a point by the majority class among the k training points closest to it.",
+    "With k = 3 the nearest neighbors have classes A, B and A.",
+    "Class A wins two votes to one."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.54
+    ],
+    [
+     "probability",
+     0.16
+    ]
+   ]
+  },
+  {
+   "id": "h043",
+   "type": "numerical",
+   "question": "A set has two classes with probabilities 0.5 and 0.5. What is its entropy in bits?",
+   "seconds": 0.83,
+   "error": null,
+   "found": true,
+   "want": [
+    14
+   ],
+   "got": [
+    14
+   ],
+   "answer": [
+    "A set with two classes having probabilities 0.5 and 0.5 has entropy calculated as minus the sum of p log2 p over the classes.",
+    "The entropy of this set is 1 bit."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.2
+    ],
+    [
+     "json",
+     0.51
+    ],
+    [
+     "probability",
+     0.22
+    ]
+   ]
+  },
+  {
+   "id": "h044",
+   "type": "numerical",
+   "question": "A node has entropy 1.0 and the weighted entropy of its children after a split is 0.4. What is the information gain?",
+   "seconds": 0.92,
+   "error": null,
+   "found": true,
+   "want": [
+    15
+   ],
+   "got": [
+    15
+   ],
+   "answer": [
+    "Information gain is the reduction in entropy obtained by splitting a set on a feature.",
+    "The information gain is 1.0 minus 0.4, which equals 0.6 bits."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.68
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h045",
+   "type": "numerical",
+   "question": "A tree has depth 3 and every internal node has two children. What is the maximum number of leaves?",
+   "seconds": 0.74,
+   "error": null,
+   "found": true,
+   "want": [
+    16
+   ],
+   "got": [
+    16
+   ],
+   "answer": [
+    "A decision tree predicts by asking a sequence of yes or no questions about the features, following one branch at each question.",
+    "A tree has depth 3 and every internal node has two children.",
+    "2^3 = 8 leaves."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.51
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h046",
+   "type": "numerical",
+   "question": "The prior of a class is 0.4 and two independent feature likelihoods are 0.5 and 0.2. What is the unnormalized score?",
+   "seconds": 2.68,
+   "error": null,
+   "found": true,
+   "want": [
+    17
+   ],
+   "got": [
+    17
+   ],
+   "answer": [
+    "The class score is the prior probability multiplied by the likelihood of each feature.",
+    "The prior of a class is 0.4 and two independent feature likelihoods are 0.5 and 0.2.",
+    "The unnormalized score is 0.4 times 0.5 times 0.2 which equals 0.04."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.39
+    ],
+    [
+     "json",
+     0.83
+    ],
+    [
+     "probability",
+     1.75
+    ]
+   ]
+  },
+  {
+   "id": "h047",
+   "type": "numerical",
+   "question": "The margin boundaries lie at distance 1.5 from the hyperplane on each side. What is the total margin width?",
+   "seconds": 2.16,
+   "error": null,
+   "found": true,
+   "want": [
+    18
+   ],
+   "got": [
+    18
+   ],
+   "answer": [
+    "The margin boundaries lie at distance 1.5 from the hyperplane on each side.",
+    "The total margin width is 1.5 + 1.5 = 3."
+   ],
+   "calls": [
+    [
+     "json",
+     0.44
+    ],
+    [
+     "choose",
+     1.35
+    ],
+    [
+     "probability",
+     1.61
+    ]
+   ]
+  },
+  {
+   "id": "h048",
+   "type": "numerical",
+   "question": "A cluster contains the points 2, 4 and 9 on a line. Where is its new centroid?",
+   "seconds": 0.93,
+   "error": null,
+   "found": true,
+   "want": [
+    19
+   ],
+   "got": [
+    19
+   ],
+   "answer": [
+    "A cluster contains the points 2, 4 and 9 on a line.",
+    "The mean is (2 + 4 + 9) / 3 = 5."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.63
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h049",
+   "type": "numerical",
+   "question": "Three components explain 50, 30 and 20 percent of the variance. What share do the first two explain together?",
+   "seconds": 1.2,
+   "error": null,
+   "found": true,
+   "want": [
+    20
+   ],
+   "got": [
+    20
+   ],
+   "answer": [
+    "Three components explain 50, 30 and 20 percent of the variance.",
+    "The first two explain 80 percent together."
+   ],
+   "calls": [
+    [
+     "json",
+     0.48
+    ],
+    [
+     "probability",
+     0.19
+    ],
+    [
+     "choose",
+     0.74
+    ]
+   ]
+  },
+  {
+   "id": "h050",
+   "type": "numerical",
+   "question": "A layer has 4 inputs and 3 units and each unit has one bias. How many parameters does the layer have?",
+   "seconds": 0.9,
+   "error": null,
+   "found": true,
+   "want": [
+    21
+   ],
+   "got": [
+    21
+   ],
+   "answer": [
+    "A layer has 4 inputs and 3 units and each unit has one bias.",
+    "The layer has 4 * 3 weights plus 3 biases.",
+    "The layer has 15 parameters."
+   ],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.63
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h051",
+   "type": "ambiguous",
+   "question": "What about the other one?",
+   "seconds": 0.22,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.47
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h052",
+   "type": "ambiguous",
+   "question": "Can you explain that again?",
+   "seconds": 0.26,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.59
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h053",
+   "type": "ambiguous",
+   "question": "Which one should I use?",
+   "seconds": 0.24,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.69
+    ],
+    [
+     "probability",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h054",
+   "type": "ambiguous",
+   "question": "What is the difference?",
+   "seconds": 0.23,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.41
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h055",
+   "type": "ambiguous",
+   "question": "Does that always hold?",
+   "seconds": 0.23,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.41
+    ],
+    [
+     "json",
+     0.47
+    ]
+   ]
+  },
+  {
+   "id": "h056",
+   "type": "ambiguous",
+   "question": "How many are there?",
+   "seconds": 0.28,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.78
+    ],
+    [
+     "probability",
+     0.18
+    ]
+   ]
+  },
+  {
+   "id": "h057",
+   "type": "ambiguous",
+   "question": "Is it fast?",
+   "seconds": 0.3,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.53
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h058",
+   "type": "ambiguous",
+   "question": "When does it fail?",
+   "seconds": 0.25,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.14
+    ],
+    [
+     "json",
+     0.49
+    ],
+    [
+     "probability",
+     0.18
+    ]
+   ]
+  },
+  {
+   "id": "h059",
+   "type": "off_material",
+   "question": "Which vitamins are found in citrus fruit?",
+   "seconds": 0.46,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.37
+    ],
+    [
+     "json",
+     0.43
+    ],
+    [
+     "json",
+     0.38
+    ],
+    [
+     "json",
+     0.35
+    ]
+   ]
+  },
+  {
+   "id": "h060",
+   "type": "off_material",
+   "question": "Who painted the ceiling of the Sistine Chapel?",
+   "seconds": 0.23,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ]
+   ]
+  },
+  {
+   "id": "h061",
+   "type": "off_material",
+   "question": "What is the speed of sound in air?",
+   "seconds": 0.22,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.5
+    ]
+   ]
+  },
+  {
+   "id": "h062",
+   "type": "off_material",
+   "question": "How do vaccines trigger an immune response?",
+   "seconds": 0.32,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.64
+    ],
+    [
+     "probability",
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "h063",
+   "type": "off_material",
+   "question": "What is the plot of the opera La Traviata?",
+   "seconds": 0.29,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.43
+    ]
+   ]
+  },
+  {
+   "id": "h064",
+   "type": "off_material",
+   "question": "Which river flows through Vienna?",
+   "seconds": 0.22,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.44
+    ]
+   ]
+  },
+  {
+   "id": "h065",
+   "type": "off_material",
+   "question": "What causes the northern lights?",
+   "seconds": 0.26,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.15
+    ],
+    [
+     "json",
+     0.39
+    ]
+   ]
+  },
+  {
+   "id": "h066",
+   "type": "off_material",
+   "question": "How is cheddar cheese aged?",
+   "seconds": 0.29,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.46
+    ]
+   ]
+  },
+  {
+   "id": "h067",
+   "type": "off_material",
+   "question": "Who founded the Mughal Empire?",
+   "seconds": 0.22,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.42
+    ]
+   ]
+  },
+  {
+   "id": "h068",
+   "type": "off_material",
+   "question": "What is the chemical formula of table salt?",
+   "seconds": 0.24,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.66
+    ]
+   ]
+  },
+  {
+   "id": "h069",
+   "type": "off_material",
+   "question": "How long does it take to fly from Paris to Tokyo?",
+   "seconds": 0.31,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.21
+    ]
+   ]
+  },
+  {
+   "id": "h070",
+   "type": "off_material",
+   "question": "What is the rule for offside in football?",
+   "seconds": 0.22,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.45
+    ]
+   ]
+  },
+  {
+   "id": "h071",
+   "type": "off_material",
+   "question": "Who discovered penicillin?",
+   "seconds": 0.23,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.13
+    ],
+    [
+     "json",
+     0.43
+    ]
+   ]
+  },
+  {
+   "id": "h072",
+   "type": "off_material",
+   "question": "How do tides work?",
+   "seconds": 0.32,
+   "error": null,
+   "found": false,
+   "want": [],
+   "got": [],
+   "answer": [],
+   "calls": [
+    [
+     "choose",
+     0.12
+    ],
+    [
+     "json",
+     0.37
+    ],
+    [
+     "json",
+     0.39
+    ]
+   ]
+  }
+ ]
+}
