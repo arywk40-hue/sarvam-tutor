@@ -46,7 +46,8 @@ export class ApiError extends Error {
 export async function readError(r: Response): Promise<ApiError> {
   const body = await r.json().catch(() => null) as { error?: { code: string; message: string } } | null;
   if (body?.error) return new ApiError(body.error.code, body.error.message);
-  return new ApiError("server", "The app is restarting. Wait a minute, then try again.");
+  if (r.status >= 502 && r.status <= 504) return new ApiError("server", "The app is restarting. Wait a minute, then try again.");
+  return new ApiError("unknown", "Something went wrong on my side. Try again, or add your notes again.");
 }
 
 /** Set by memory.ts: adds notes back that the server has lost. False when this browser has no copy. */

@@ -42,7 +42,9 @@ export const keep = (part: Partial<Kept>) => { const k = kept(); if (k) write(KE
 export async function keepNotes(doc: Doc, language: Language, file: File | null) {
   write(DRAFT, null); write(CARDS, null); write(NOTES, null);
   write(KEY, { id: doc.id, name: doc.name, url: doc.url, mode: "doubts", language, earlier: [], latest: [] } satisfies Kept);
-  await files((s) => (file ? s.put(file, "notes") : s.delete("notes")));
+  // The bytes, not the File: after a reload Safari uploads a File from IndexedDB as an empty request.
+  const data = file && await file.arrayBuffer().catch(() => null);
+  await files((s) => (data ? s.put(data, "notes") : s.delete("notes")));
 }
 
 export async function forget() {
@@ -78,9 +80,10 @@ let adding: Promise<boolean> | null = null;   // several requests can find out a
 async function addAgain(id: string): Promise<boolean> {
   const k = kept();
   if (k?.id !== id) return false;
-  const file = k.url ? null : await files((s) => s.get("notes"), "readonly") as File | null;
-  if (!k.url && !file) return false;
-  const doc = await (file ? api.upload(file, id) : api.link(k.url, id));
+  const saved = k.url ? null : await files((s) => s.get("notes"), "readonly") as ArrayBuffer | Blob | null;
+  const data = saved instanceof Blob ? await saved.arrayBuffer().catch(() => null) : saved;   // a Blob is from an older version
+  if (!k.url && !data?.byteLength) return false;
+  const doc = await (data ? api.upload(new File([data], k.name, { type: "application/pdf" }), id) : api.link(k.url, id));
   keep({ earlier: mergeProgress(k.earlier, k.latest), latest: [] });
   listeners.forEach((f) => f(doc));
   return true;

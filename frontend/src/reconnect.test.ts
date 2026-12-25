@@ -25,3 +25,10 @@ test("an error from the app itself is not asked twice, because each try costs cr
   await expect(api.doubtText("d", "x", "ta-IN")).rejects.toThrow("No.");
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+test("only a restart is called a restart", async () => {
+  const fetch = vi.fn(async () => page(422, '{"detail":[{"msg":"Field required"}]}'));
+  vi.stubGlobal("fetch", fetch);
+  await expect(api.doubtText("d", "x", "ta-IN")).rejects.toThrow("Something went wrong on my side.");
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
