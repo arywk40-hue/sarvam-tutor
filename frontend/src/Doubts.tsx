@@ -4,6 +4,7 @@ import { Listen } from "./Listen";
 import { shrink } from "./photo";
 import { Recorder } from "./Recorder";
 import { LANGUAGES, PageView, useTask, type Shown } from "./shared";
+import { Words } from "./Words";
 
 const LONGEST = 1000;
 const onPage = (s: Said): s is Said & { page: number } => s.page !== null;
@@ -78,13 +79,13 @@ function Turn({ doc, turn, shown, onShow }: { doc: string; turn: Doubt; shown: S
 
   return (
     <article className="turn">
-      <h2 lang="und">{turn.question}</h2>
+      <h2 lang="und"><Words of={turn.question} /></h2>
       {!turn.found && <p className="cite">Your notes don't cover this, so I answered from general knowledge.</p>}
       {turn.statements.length > 0 && (
         <>
           <ul className="statements" lang={view.language}>
             {turn.statements.map((s, i) => (
-              <li key={i}>{view.texts[i]}{" "}
+              <li key={i}><Words of={view.texts[i]} />{" "}
                 {onPage(s) && <button className="chip" lang="en" aria-pressed={s === shown} onClick={() => onShow(s)}>Page {s.page}</button>}
                 {turn.found && s.origin === "general" && <span className="aside" lang="en">Not in your notes</span>}
               </li>

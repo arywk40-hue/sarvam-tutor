@@ -5,6 +5,7 @@ import { draftOf, keepDraft, toRevise } from "./memory";
 import { Recorder } from "./Recorder";
 import { clock } from "./recording";
 import { PageView, Pages, STATUS, useTask, type Shown } from "./shared";
+import { Words } from "./Words";
 
 const LENGTHS = {
   short: ["Short paper", "5 multiple choice, 3 written", "Up to 20 marks, 15 minutes"],
@@ -200,12 +201,12 @@ function Sheet({ doc, cover, sheet, ends, active, marking, unsent, problem, onHa
       <div className="exam">
         <div className="exam-q" key={q.id}>
           <p className="cite">Question {at + 1} of {all.length}. {mcq ? `${marks(cover.mcq_marks)}${cover.penalty ? `, ${cover.penalty} off for a wrong answer` : ""}` : marks(cover.written_marks)}</p>
-          <h1 id="exam-question" ref={question} tabIndex={-1} className="question" lang={cover.language}>{q.question}</h1>
+          <h1 id="exam-question" ref={question} tabIndex={-1} className="question" lang={cover.language}><Words of={q.question} /></h1>
           {mcq ? (
             <div className="options pick" lang={cover.language} role="radiogroup" aria-labelledby="exam-question">
               {mcq.options.map((o, i) => (
                 <label key={o}><input type="radio" name={q.id} disabled={locked} checked={choices[q.id] === i} onChange={() => setChoices((c) => ({ ...c, [q.id]: i }))} />
-                  <span className="num" lang="en">{"ABCD"[i]}</span><span>{o}</span></label>
+                  <span className="num" lang="en">{"ABCD"[i]}</span><span><Words of={o} /></span></label>
               ))}
             </div>
           ) : (
@@ -317,7 +318,7 @@ function Result({ doc, result, times, busy, problem, onPractise, onAgain, onNew 
           <ol className="marked">
             {picked.map(({ q, n }) => (
               <li key={q.id}>
-                <h3 lang={result.language}><span className="num" lang="en">{n}</span>{q.question}</h3>
+                <h3 lang={result.language}><span className="num" lang="en">{n}</span><Words of={q.question} /></h3>
                 <p><strong>{q.out_of ? `${q.marks} of ${q.out_of}` : "Not marked"}</strong>{" "}
                   <button className="chip" aria-pressed={shown?.id === q.id} onClick={() => setShown({ id: q.id, page: q.page, boxes: q.boxes })}>Page {q.page}</button>{" "}
                   <span className="cite">{clock(times[q.id] ?? 0)} spent</span></p>
@@ -340,16 +341,16 @@ function Result({ doc, result, times, busy, problem, onPractise, onAgain, onNew 
 function Marked({ q, language }: { q: PaperRow; language: Language }) {
   if (q.kind === "mcq") return (
     <>
-      <p><span className="cite">Your answer:</span> <span lang={language}>{q.choice === null ? "None" : q.options[q.choice]}</span></p>
-      {q.choice !== q.answer && <p><span className="cite">Correct answer:</span> <span lang={language}>{q.options[q.answer]}</span></p>}
-      <p lang={language}>{q.explanation}</p>
+      <p><span className="cite">Your answer:</span> <span lang={language}><Words of={q.choice === null ? "None" : q.options[q.choice]!} /></span></p>
+      {q.choice !== q.answer && <p><span className="cite">Correct answer:</span> <span lang={language}><Words of={q.options[q.answer]!} /></span></p>}
+      <p lang={language}><Words of={q.explanation} /></p>
     </>
   );
   return (
     <>
       <p><span className="cite">Your answer:</span> <span lang="und">{q.text || "None"}</span></p>
       <ul className="expected" lang={language}>
-        {q.points.map((p, i) => <li key={i}><span className={`badge ${p.status}`} lang="en">{STATUS[p.status]}</span>{p.point}</li>)}
+        {q.points.map((p, i) => <li key={i}><span className={`badge ${p.status}`} lang="en">{STATUS[p.status]}</span><Words of={p.point} /></li>)}
       </ul>
     </>
   );

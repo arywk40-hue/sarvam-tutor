@@ -5,6 +5,7 @@ import { Listen } from "./Listen";
 import { toRevise } from "./memory";
 import { Recorder } from "./Recorder";
 import { PageView, STATUS, useTask } from "./shared";
+import { Words } from "./Words";
 
 interface Asked { q: Question; source: Source | null; answer: Answer | null; grade: Grade | null; followed: boolean }
 
@@ -63,7 +64,7 @@ export function Viva({ doc, language, active, practise, saved, onScored }: {
       <div className={points ? "panel work open" : "panel work"}>
         <div className="column ask" key={id}>
           <p className="cite">{current.q.follow_up ? "Follow-up, page" : "From page"} {current.q.page} of your notes</p>
-          <h1 lang={current.q.language} className="question">{current.q.question}</h1>
+          <h1 lang={current.q.language} className="question"><Words of={current.q.question} /></h1>
           <Listen label="Hear the question" load={() => api.questionSpeech(doc, id)} />
           {current.answer && (
             <figure className="said">
@@ -92,7 +93,7 @@ export function Viva({ doc, language, active, practise, saved, onScored }: {
                 {points.map((p, i) => (
                   <li key={i}>
                     {"status" in p && <span className={`badge ${p.status as Status}`} lang="en">{STATUS[p.status as Status]}</span>}
-                    {p.point}<q lang="und">{p.quote}</q>
+                    <Words of={p.point} /><q lang="und"><Words of={p.quote} /></q>
                   </li>
                 ))}
               </ul>

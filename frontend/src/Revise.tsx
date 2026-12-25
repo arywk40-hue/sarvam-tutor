@@ -3,6 +3,7 @@ import { due, mistakes, review, when, type Card } from "./cards";
 import { cardsOf, keepCards } from "./memory";
 import { printSheet, Sheet } from "./print";
 import { PageView } from "./shared";
+import { Words } from "./Words";
 
 /** Questions the student has answered before, wrong ones first. It works from this browser and calls no model. */
 export function Revise({ doc, name, onBusy }: { doc: string; name: string; onBusy: (on: boolean) => void }) {
@@ -57,18 +58,18 @@ export function Revise({ doc, name, onBusy }: { doc: string; name: string; onBus
       <div className={open ? "panel work open" : "panel work"}>
         <div className="column ask" key={at}>
           <p className="cite">{at + 1} of {queue.length}: {card.topic}</p>
-          <h1 className="question" lang={card.language}>{card.question}</h1>
+          <h1 className="question" lang={card.language}><Words of={card.question} /></h1>
           {!spoken && (
             <ol className="options" lang={card.language}>
               {card.options.map((o, i) => (
                 <li key={o}><button className={look(i)} disabled={open} onClick={() => { setChoice(i); setOpen(true); mark(i === card.answer); }}>
                   <span className="num" lang="en">{"ABCD"[i]}</span>
-                  <span>{o}{look(i) && <span className="mark-word" lang="en">{look(i) === "right" ? "Correct answer" : "Your answer"}</span>}</span>
+                  <span><Words of={o} />{look(i) && <span className="mark-word" lang="en">{look(i) === "right" ? "Correct answer" : "Your answer"}</span>}</span>
                 </button></li>
               ))}
             </ol>
           )}
-          {!spoken && open && <div className="result" role="status"><h2>{choice === card.answer ? "Correct" : "Not quite"}</h2><p lang={card.language}>{card.explanation}</p></div>}
+          {!spoken && open && <div className="result" role="status"><h2>{choice === card.answer ? "Correct" : "Not quite"}</h2><p lang={card.language}><Words of={card.explanation} /></p></div>}
           {spoken && !open && <><p>Say your answer aloud, then check it.</p><button className="dark" onClick={() => setOpen(true)}>Show the answer</button></>}
           {spoken && open && (
             <div className="points" role="status">
@@ -96,8 +97,8 @@ function Booklet({ name, cards }: { name: string; cards: Card[] }) {
       <p>{name}</p>
       <ol>
         {cards.map((c) => (
-          <li key={c.id} lang={c.language}>{c.question}
-            {c.options.length > 0 && <ul>{c.options.map((o, i) => <li key={o}>{"ABCD"[i]}. {o}</li>)}</ul>}
+          <li key={c.id} lang={c.language}><Words of={c.question} />
+            {c.options.length > 0 && <ul>{c.options.map((o, i) => <li key={o}>{"ABCD"[i]}. <Words of={o} /></li>)}</ul>}
           </li>
         ))}
       </ol>

@@ -4,6 +4,7 @@ import { Listen } from "./Listen";
 import { keepSummary, summaryOf } from "./memory";
 import { printSheet, Sheet } from "./print";
 import { PageView, Pages, useTask, type Shown } from "./shared";
+import { Words } from "./Words";
 
 // The browser keeps the text, but the server makes the sound and may have forgotten these notes.
 const lostSound = (e: unknown): never => {
@@ -47,7 +48,7 @@ export function RevisionNotes({ doc, name, count, language }: { doc: string; nam
               <h3 lang={notes.language}>{s.title}</h3>
               <ul className="statements" lang={notes.language}>
                 {s.points.map((p, k) => (
-                  <li key={k}>{p.text}{" "}
+                  <li key={k}><Words of={p.text} />{" "}
                     <button className="chip" lang="en" aria-pressed={p === shown} onClick={() => setShown(p)}>Page {p.page}</button></li>
                 ))}
               </ul>
@@ -66,7 +67,7 @@ export function RevisionNotes({ doc, name, count, language }: { doc: string; nam
         <h1>Revision notes</h1>
         <p>{name}</p>
         {notes.sections.map((s, i) => (
-          <div key={i} lang={notes.language}><h2>{s.title}</h2><ul>{s.points.map((p, k) => <li key={k}>{p.text} <span lang="en">(page {p.page})</span></li>)}</ul></div>
+          <div key={i} lang={notes.language}><h2>{s.title}</h2><ul>{s.points.map((p, k) => <li key={k}><Words of={p.text} /> <span lang="en">(page {p.page})</span></li>)}</ul></div>
         ))}
       </Sheet>
     </>

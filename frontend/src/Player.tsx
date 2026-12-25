@@ -5,6 +5,7 @@ import { openPdf } from "./pdf";
 import { clock } from "./recording";
 import { draw, TALL, WIDE, type PageImage } from "./stage";
 import { sceneAt, silentLength, timeline } from "./timeline";
+import { Words } from "./Words";
 
 interface Ready { pages: Map<number, PageImage>; sounds: (AudioBuffer | null)[]; timed: ReturnType<typeof timeline> }
 const PAGE_PIXELS = 1800;
@@ -146,7 +147,7 @@ export default function Player({ doc, lesson }: { doc: string; lesson: Lesson })
         {lesson.scenes.map((s, i) => (
           <li key={i} aria-current={i === now ? "step" : undefined}>
             <button disabled={!ready || state === "saving"} onClick={() => seek(ready!.timed.scenes[i]!.start)}><strong>{s.title}</strong><span className="cite" lang="en">Page {s.page}</span></button>
-            <p>{s.text}</p>
+            <p><Words of={s.text} /></p>
           </li>
         ))}
       </ol>

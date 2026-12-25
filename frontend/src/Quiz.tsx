@@ -3,6 +3,7 @@ import { api, type Language, type QuizQuestion, type QuizResult, type Session } 
 import { fromQuiz } from "./cards";
 import { toRevise } from "./memory";
 import { PageView, Pages, useTask } from "./shared";
+import { Words } from "./Words";
 
 export function Quiz({ doc, count, language, saved, onScored }: { doc: string; count: number; language: Language; saved: Session["quiz"]; onScored: () => void }) {
   const [quiz, setQuiz] = useState<QuizQuestion[]>(saved.questions);
@@ -41,19 +42,19 @@ export function Quiz({ doc, count, language, saved, onScored }: { doc: string; c
       <div className={result ? "panel work open" : "panel work"}>
         <div className="column ask" key={q.id}>
           <p className="cite">Question {at + 1} of {quiz.length}: {q.topic}</p>
-          <h1 className="question" lang={q.language}>{q.question}</h1>
+          <h1 className="question" lang={q.language}><Words of={q.question} /></h1>
           <ol className="options" lang={q.language}>
             {q.options.map((o, i) => (
               <li key={o}><button className={look(i)} disabled={!!result || !!busy} onClick={() => void choose(i)}>
                 <span className="num" lang="en">{"ABCD"[i]}</span>
-                <span>{o}{look(i) && <span className="mark-word" lang="en">{look(i) === "right" ? "Correct answer" : "Your answer"}</span>}</span>
+                <span><Words of={o} />{look(i) && <span className="mark-word" lang="en">{look(i) === "right" ? "Correct answer" : "Your answer"}</span>}</span>
               </button></li>
             ))}
           </ol>
           {result && (
             <div className="result" role="status">
               <h2>{result.choice === result.answer ? "Correct" : "Not quite"}</h2>
-              <p lang={q.language}>{result.explanation}</p>
+              <p lang={q.language}><Words of={result.explanation} /></p>
             </div>
           )}
           {problem}
