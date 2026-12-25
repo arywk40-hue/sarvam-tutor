@@ -50,6 +50,8 @@ class Settings:
     voice_agent_id: str = ""
     calls_per_day: int = 10       # calls for everyone together: Rs 3.50 a minute, up to three minutes. 0 = no limit
 
+    public_url: str = ""          # Render sets this. The app visits it every minute to stay awake
+
     @property
     def calls(self) -> bool:
         return bool(self.voice_api_key and self.voice_org_id and self.voice_workspace_id and self.voice_agent_id)
@@ -88,4 +90,5 @@ def load_settings() -> Settings:
         voice_workspace_id=env("VOICE_WORKSPACE_ID", "").strip(),
         voice_agent_id=env("VOICE_AGENT_ID", "").strip(),
         calls_per_day=int(env("CALLS_PER_DAY") or Settings.calls_per_day),
+        public_url=env("RENDER_EXTERNAL_URL", "").strip().rstrip("/"),
     )

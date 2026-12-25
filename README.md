@@ -35,7 +35,7 @@ GitHub repo, then:
 Built for the Sarvam Year-End Hackathon 2026, track **Learn a New Skill**. This is an independent project that uses
 Sarvam's APIs. It is not an official Sarvam product.
 
-- **Live link:** <https://sarvam-tutor.onrender.com> (the free server sleeps when idle, so the first visit can take about a minute)
+- **Live link:** <https://sarvam-tutor.onrender.com> (after an update or a restart, the first visit can take about a minute)
 - **Demo video:** _to be added_
 
 ## Status
@@ -110,7 +110,9 @@ does not measure Sarvam's models or real voice. It needs a signed-in Claude Code
 ### Put it online
 
 On [Render](https://render.com), choose New > Blueprint, pick this repo and paste your Sarvam key when asked. `render.yaml` holds
-the rest. The free plan sleeps after 15 idle minutes, takes about a minute to wake, and forgets uploaded notes when it sleeps.
+the rest. The free plan sleeps after 15 idle minutes and then forgets uploaded notes, so the app visits its own address every minute to
+stay awake. That uses up to 744 of the 750 free hours that Render gives a workspace each month: run only this one free service there.
+An update or a restart still clears the notes.
 
 On any other host: `Dockerfile` builds one container with the site and the API. Give the host `SARVAM_API_KEY` as a secret, use `https` (the
 microphone needs it) and run exactly one copy, because notes live in memory. The container limits each visitor to 60 paid

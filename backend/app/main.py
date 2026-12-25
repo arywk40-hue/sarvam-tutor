@@ -1,5 +1,6 @@
 """HTTP API. Run from backend/: uvicorn app.main:app --reload"""
 
+import asyncio
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import PurePath
@@ -13,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.accounts import DAYS, Accounts, Person
+from app.awake import keep_awake
 from app.clips import MAX_FILE_MB, cut
 from app.config import ROOT, Settings, load_settings
 from app.errors import AppError
@@ -146,7 +148,10 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         to_thread.current_default_thread_limiter().total_tokens = settings.threads
+        visits = asyncio.create_task(keep_awake(settings.public_url)) if settings.public_url else None
         yield
+        if visits:
+            visits.cancel()
         accounts.close()
 
     app = FastAPI(title="Sarvam Tutor", lifespan=lifespan)
