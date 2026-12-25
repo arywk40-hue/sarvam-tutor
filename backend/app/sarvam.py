@@ -26,6 +26,7 @@ SPEAKERS = {"bn-IN": "roopa_bn_conversational", "gu-IN": "pooja_gu_conversationa
 LANGUAGES = ("en-IN", "hi-IN", "ml-IN", "od-IN", *SPEAKERS)
 EMBED_URL = "https://api.sarvam.ai/v2/embeddings"  # the SDK (0.1.52) has no method for it
 EMBED_BATCH = 64
+CONNECT_SECONDS = 3
 MAX_SPEECH_CHARS = 2500
 SCAN_SECONDS = 150
 
@@ -84,12 +85,27 @@ def api_error(e: ApiError) -> AppError:
             return AppError(502, "sarvam_rejected", "Sarvam could not process this request.")
 
 
+class QuickConnect(httpx.HTTPTransport):
+    """On a poor network one connection can hang for over a minute (seen live: 76 seconds for a question). Give up on it
+    early and connect again. Nothing has been sent yet at that point, so nothing is billed twice. The SDK takes a single
+    timeout for connecting and for reading the reply, so the short one is set here."""
+
+    def __init__(self) -> None:
+        super().__init__(retries=3)  # httpx repeats only failed connections, never a request
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        request.extensions["timeout"] = {**request.extensions.get("timeout", {}), "connect": CONNECT_SECONDS}
+        return super().handle_request(request)
+
+
 class SarvamClient:
     def __init__(self, settings: Settings):
         self._settings = settings
-        self._client = SarvamAI(api_subscription_key=settings.api_key, timeout=90) if settings.api_key else None
+        self._client = SarvamAI(
+            api_subscription_key=settings.api_key, timeout=90,
+            httpx_client=httpx.Client(timeout=90, follow_redirects=True, transport=QuickConnect())) if settings.api_key else None
         self._pace = Pace({"chat": settings.chat_per_minute, "decisions": settings.judge_per_minute, "embeddings": settings.embed_per_minute})
-        self._http = httpx.Client(timeout=15, headers={"api-subscription-key": settings.api_key})
+        self._http = httpx.Client(timeout=15, transport=QuickConnect(), headers={"api-subscription-key": settings.api_key})
 
     @contextmanager
     def _call(self, what: str) -> Iterator[SarvamAI]:
