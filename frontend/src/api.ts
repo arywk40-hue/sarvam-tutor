@@ -8,6 +8,7 @@ export interface Cited { page: number; quote: string; boxes: number[][] }
 export interface Question { id: string; page: number; topic: string; question: string; language: Language; follow_up: boolean }
 export interface Point extends Cited { point: string }
 export interface Source { page: number; points: Point[] }
+export interface Clip { state: "working" | "ready" | "failed"; progress: number; subtitles: boolean }
 export interface Answer { transcript: string; language: string | null }
 export type Status = "covered" | "partial" | "missed" | "unclear";
 export interface Grade { page: number; score: number | null; feedback: string; points: (Point & { status: Status })[] }
@@ -117,6 +118,7 @@ export const api = {
   file: (doc: string) => clip(`/documents/${doc}/file`),
 
   transcribe: (doc: string, audio: Blob, signal: AbortSignal) => send<Answer>(`/documents/${doc}/transcribe`, "audio", audio, "doubt", signal),
+  dictate: (doc: string, audio: Blob, signal: AbortSignal) => send<Answer>(`/documents/${doc}/dictate`, "audio", audio, "doubt", signal),
   readPhoto: (doc: string, photo: Blob, language: Language) => {
     const body = new FormData();
     body.append("file", photo, "question.jpg"); body.append("language", language);
@@ -138,6 +140,14 @@ export const api = {
   topics: (doc: string) => call<string[]>(`/documents/${doc}/topics`),
   lesson: (doc: string, topic: string, language: Language) => post<Lesson>(`/documents/${doc}/lessons`, { topic, language }),
   sceneSpeech: (doc: string, id: string, n: number) => clip(`/documents/${doc}/lessons/${id}/scenes/${n}/speech`),
+  newClip: (recording: File, start: number, language: Language) => {
+    const body = new FormData();
+    body.append("start", start.toFixed(2)); body.append("language", language); body.append("file", recording, "recording");
+    return call<{ id: string; video: boolean }>("/clips", { method: "POST", body });
+  },
+  clip: (id: string) => call<Clip>(`/clips/${id}`),
+  clipMedia: (id: string) => clip(`/clips/${id}/media`),
+  clipSubtitles: (id: string) => `/api/clips/${id}/subtitles`,
   summary: (doc: string, language: Language, pages: Range) => post<Summary>(`/documents/${doc}/summaries`, { language, ...pages }),
   summarySpeech: (doc: string, id: string, n: number) => clip(`/documents/${doc}/summaries/${id}/sections/${n}/speech`),
   quiz: (doc: string, language: Language, pages: Range) => post<QuizQuestion[]>(`/documents/${doc}/quiz`, { language, ...pages }),

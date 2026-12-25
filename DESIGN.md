@@ -39,7 +39,7 @@ flowchart LR
         Write["105B writes"]
         Check["Prism checks and marks"]
         Embed["EmbeddingGemma 2 finds"]
-        Voice["Saaras hears, Bulbul speaks"]
+        Voice["Saaras and Dictate hear, Bulbul speaks"]
         More["Mayura translates, Document AI reads scans"]
     end
     UI -- "/api" --> API
@@ -119,6 +119,7 @@ flowchart TD
     main["main.py<br/>routes"] --> limits["limits.py<br/>visitor limits"]
     main --> store["store.py<br/>documents"]
     main --> features
+    main --> clips["clips.py<br/>cuts class recordings"] --> sarvam
     main --> web["web.py, github.py<br/>links to notes"]
     subgraph features["Features"]
         paper["paper.py"] --> quiz["quiz.py"]

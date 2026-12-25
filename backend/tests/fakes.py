@@ -5,7 +5,7 @@ import json
 
 import pymupdf
 
-from app.sarvam import Transcript
+from app.sarvam import Dub, Transcript
 
 PAGE_1 = ("Gradient descent updates the weights in small steps against the gradient of the loss. "
           "If the learning rate is too large, the updates overshoot the minimum and the loss can diverge. "
@@ -95,6 +95,23 @@ class FakeSarvam:
         if isinstance(self.heard, Exception):
             raise self.heard
         return Transcript(self.heard, "hi-IN")
+
+    def dictate(self, audio, content_type, reference):
+        self.used.append(("dictate", content_type, reference))
+        if isinstance(self.heard, Exception):
+            raise self.heard
+        return Transcript(self.heard, "hi-IN")
+
+    def dub(self, clip, language):
+        self.used.append(("dub", clip, language))
+        return "job-12345678"
+
+    def dubbed(self, job):
+        return Dub("ready", 100, "https://files.example/clip.mp4", "https://files.example/clip.vtt")
+
+    def download(self, address):
+        self.used.append(("download", address))
+        return b"WEBVTT" if address.endswith("vtt") else b"video"
 
     def speak(self, text, language, lesson=False):
         self.used.append(("speak", text, language))

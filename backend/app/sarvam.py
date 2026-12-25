@@ -1,18 +1,22 @@
 """The only module that talks to Sarvam. Everything else depends on the `Sarvam` protocol, so tests can use a fake."""
 
 import base64
+import io
 import logging
+import mimetypes
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from typing import Protocol
 
 import httpx
+from pydantic import ValidationError
 from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 
+from app.clips import Clip
 from app.config import Settings
 from app.errors import AppError
 from app.pace import Pace
@@ -30,6 +34,9 @@ CONNECT_SECONDS = 3
 MAX_SPEECH_CHARS = 2500
 MAX_LESSON_CHARS = 500  # longer scenes use the usual voice
 SCAN_SECONDS = 150
+MAX_REFERENCE_CHARS = 20_000
+# A public site must not copy a teacher's voice without asking them, so dubbing uses one of Sarvam's own voices.
+DUB_VOICE = "ishita"
 
 
 @dataclass(frozen=True)
@@ -43,6 +50,14 @@ class ScanBlock:
     page: int  # 1-based, within the PDF that was sent
     text: str
     box: tuple[float, float, float, float]  # fractions of the page
+
+
+@dataclass(frozen=True)
+class Dub:
+    state: str  # "working", "ready" or "failed"
+    progress: int = 0
+    media: str = ""      # where the finished video or sound is, for about a day
+    subtitles: str = ""
 
 
 class Sarvam(Protocol):
@@ -60,6 +75,18 @@ class Sarvam(Protocol):
 
     def transcribe(self, audio: bytes, content_type: str) -> Transcript:
         """Saaras. Text of one short clip, empty if there was no speech."""
+
+    def dictate(self, audio: bytes, content_type: str, reference: str) -> Transcript:
+        """Dictate. What the speaker meant to write, with terms spelled as in `reference`. Empty if there was no speech."""
+
+    def dub(self, clip: Clip, language: str) -> str:
+        """Content Studio dubbing. Starts a job that says a clip in another language, and returns the job's id."""
+
+    def dubbed(self, job: str) -> Dub:
+        """How far that job is."""
+
+    def download(self, address: str) -> bytes:
+        """A file of a finished job."""
 
     def speak(self, text: str, language: str, lesson: bool = False) -> bytes:
         """Bulbul. MP3 audio of `text` in a BCP-47 language. A lesson can have a voice model of its own."""
@@ -84,6 +111,15 @@ def api_error(e: ApiError) -> AppError:
             return AppError(503, "sarvam_down", "Sarvam is not available right now. Try again shortly.")
         case _:
             return AppError(502, "sarvam_rejected", "Sarvam could not process this request.")
+
+
+def recording_error(e: ApiError) -> ApiError | AppError:
+    if e.status_code not in (400, 413, 422):
+        return e
+    log.warning("Sarvam rejected a recording: %s", e.body)
+    if "duration" in str(e.body).lower():
+        return AppError(422, "too_long", "The recording is too long. Keep it under 28 seconds.")
+    return AppError(422, "bad_audio", "The recording could not be read. Please record again.")
 
 
 class QuickConnect(httpx.HTTPTransport):
@@ -174,13 +210,58 @@ class SarvamClient:
                     file=("answer." + content_type.split("/")[-1], audio, content_type),
                     model=self._settings.stt_model, mode=self._settings.stt_mode)
             except ApiError as e:
-                if e.status_code != 400:
-                    raise
-                log.warning("Saaras rejected a recording: %s", e.body)
-                if "duration" in str(e.body).lower():
-                    raise AppError(422, "too_long", "The recording is too long. Keep it under 28 seconds.") from e
-                raise AppError(422, "bad_audio", "The recording could not be read. Please record again.") from e
+                raise recording_error(e) from e
         return Transcript((reply.transcript or "").strip(), reply.language_code)
+
+    def dictate(self, audio: bytes, content_type: str, reference: str) -> Transcript:
+        with self._call("dictation") as client:
+            try:
+                reply = client.dictate.transcribe(
+                    file=("question." + content_type.split("/")[-1], audio, content_type), language_code="auto",
+                    mode=self._settings.stt_mode, context={"reference": reference[:MAX_REFERENCE_CHARS]})
+            except ApiError as e:
+                raise recording_error(e) from e
+        return Transcript((reply.text or "").strip(), reply.language_code)
+
+    def dub(self, clip: Clip, language: str) -> str:
+        with self._call("dubbing") as client:
+            job = client.dubbing.create(
+                source_language_code="auto", target_language_codes=[language.replace("od-", "or-")],
+                export_options=["video" if clip.video else "audio", "vtt"], num_speakers=1, voice_cloning=False, voice_id=DUB_VOICE,
+                job_name="lecture-clip").data
+            client.dubbing.upload(job.upload_url, io.BytesIO(clip.data), content_type=mimetypes.guess_type(clip.name)[0])
+            with suppress(ValidationError):  # the job starts, but the SDK (0.1.52) expects other fields in the reply
+                client.dubbing.start(job_id=job.job_id)
+        return job.job_id
+
+    def dubbed(self, job: str) -> Dub:
+        with self._call("dubbing") as client:
+            try:
+                live = client.dubbing.get_live_status(job_id=job).data
+            except ApiError as e:
+                if e.status_code not in (400, 404, 422):
+                    raise
+                raise AppError(404, "clip_gone", "This clip is no longer available. Translate it again.") from e
+            if live.status in ("failed", "deleted"):
+                log.warning("Dubbing failed: %s", live.error_message)
+                return Dub("failed")
+            if live.status not in ("completed", "partial_failure"):
+                return Dub("working", min(live.progress or 0, 99))
+            # The files are made after the job itself is complete.
+            files = {e.export_type: e for e in client.dubbing.get_export_status(job_id=job, limit=100).data.exports or []}
+        media, text = files.get("video") or files.get("audio"), files.get("vtt")
+        if media and media.status == "failed" or not media and live.status == "partial_failure":
+            return Dub("failed")
+        if not media or media.status != "completed" or text and text.status not in ("completed", "failed"):
+            return Dub("working", 99)
+        return Dub("ready", 100, media.download_url or "", (text.download_url or "") if text else "")
+
+    def download(self, address: str) -> bytes:
+        try:
+            return httpx.get(address, timeout=60).raise_for_status().content  # a signed address: the key is not sent
+        except httpx.HTTPError as e:
+            log.warning("A dubbed file could not be loaded: %s", type(e).__name__)
+            raise AppError(503, "sarvam_down", "Sarvam is not available right now. Try again shortly.") from e
 
     def speak(self, text: str, language: str, lesson: bool = False) -> bytes:
         s = self._settings

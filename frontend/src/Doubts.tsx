@@ -118,7 +118,7 @@ export function Doubts({ doc, language, active, chat, chats, onSaved, onNew, onO
           <div className="tools">
             <button type="button" className="tool" disabled={!!photo.busy} onClick={() => picker.current?.click()}>{photo.busy ? "Reading your photo…" : "Photo"}</button>
             <input ref={picker} type="file" accept="image/*" hidden aria-label="Photo of a question" onChange={(e) => { read(e.target.files?.[0]); e.target.value = ""; }} />
-            {active && <Recorder quiet label="Speak" busyLabel="Writing it down…" send={(audio, signal) => api.transcribe(doc, audio, signal)}
+            {active && <Recorder quiet label="Speak" busyLabel="Writing it down…" send={(audio, signal) => api.dictate(doc, audio, signal)}
                                  onAnswer={(a) => { setText(a.transcript.slice(0, LONGEST)); box.current?.focus(); }} />}
             <button type="button" className="tool" aria-pressed={depth === "detailed"} onClick={() => setDepth(depth === "brief" ? "detailed" : "brief")}>Detailed answer</button>
             <button type="submit" className="send" aria-label="Ask" disabled={busy || text.trim().length < 2}>

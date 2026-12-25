@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { api, type Language, type Lesson } from "./api";
+import { LectureClip } from "./LectureClip";
 import { useTask } from "./shared";
 
 const Player = lazy(() => import("./Player"));
@@ -43,6 +44,7 @@ export function LessonView({ doc, language, active, saved, onPractise }: { doc: 
             <button className="light" onClick={() => onPractise(lesson.scenes[0]!.page)}>Test me on this</button>
           </>
         )}
+        <LectureClip language={language} active={active} />
       </div>
     </div>
   );

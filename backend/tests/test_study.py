@@ -184,10 +184,31 @@ def test_doubt_translation_and_speech_are_cached():
     assert c.get(f"{at}/text", params={"language": "fr-FR"}).status_code == 422
 
 
-def test_spoken_doubt():
-    c, url, _ = start(FakeSarvam(heard="entropy क्या है?"))
-    r = c.post(f"{url}/transcribe", files={"audio": ("a", b"x", "audio/webm;codecs=opus")})
+def test_spoken_doubt_is_dictated_with_the_words_of_the_notes():
+    sarvam = FakeSarvam(heard="entropy क्या है?")
+    c, url, _ = start(sarvam)
+    r = c.post(f"{url}/dictate", files={"audio": ("a", b"x", "audio/webm;codecs=opus")})
     assert r.json()["transcript"] == "entropy क्या है?"
+    [(what, kind, reference)] = sarvam.used
+    assert (what, kind) == ("dictate", "audio/webm") and "learning rate" in reference
+
+
+@pytest.mark.parametrize("status,code,used", [(503, "sarvam_down", ["transcribe"]), (429, "rate_limited", ["transcribe"]), (402, "no_credits", []), (422, "bad_audio", [])])
+def test_a_spoken_doubt_falls_back_to_the_plain_words(status, code, used):
+    sarvam = FakeSarvam(heard="what is entropy")
+    def down(*_):
+        raise AppError(status, code, "x")
+    sarvam.dictate = down
+    c, url, _ = start(sarvam)
+    r = c.post(f"{url}/dictate", files={"audio": ("a", b"x", "audio/webm")})
+    assert [u[0] for u in sarvam.used] == used and (r.json().get("transcript") == "what is entropy") == bool(used)
+
+
+def test_an_answer_that_is_marked_keeps_the_exact_words():
+    sarvam = FakeSarvam()
+    c, url, _ = start(sarvam)
+    c.post(f"{url}/transcribe", files={"audio": ("a", b"x", "audio/webm")})
+    assert [u[0] for u in sarvam.used] == ["transcribe"]
 
 
 # --- Quiz ---

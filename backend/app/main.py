@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import PurePath
-from typing import Annotated
+from typing import Annotated, Literal
 
 from anyio import to_thread
 from fastapi import Cookie, FastAPI, Form, Query, Request, Response, UploadFile
@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.accounts import DAYS, Accounts, Person
+from app.clips import MAX_FILE_MB, cut
 from app.config import ROOT, Settings, load_settings
 from app.errors import AppError
 from app.formulas import plain, spoken
@@ -36,6 +37,8 @@ MAX_PHOTO_BYTES = 8 * 1024 * 1024  # the browser makes photos smaller first
 MAX_CACHED_CLIPS = 60
 OLD_ID = r"^[0-9a-f]{32}$"  # as new_id() makes them
 SAVED_KEY = r"^(chat|notes|pdf|read):[0-9a-zA-Z.\-]{1,64}$"  # as the browser names what it saves
+MAX_BODY = (MAX_FILE_MB + 1) * 1024 * 1024
+JOB_ID = r"^[0-9a-zA-Z-]{8,64}$"
 COOKIE = "sarvam_tutor_sign_in"
 SITE = ROOT / "frontend" / "dist"
 
@@ -132,6 +135,7 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
     store = Store(settings.max_notes_mb)
     sign_ins = Limits(60, 0)  # checking a sign-in asks Google
     limits = Limits(settings.requests_per_minute, settings.requests_per_day)
+    clip_limits = Limits(0, settings.clips_per_day)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -147,6 +151,8 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
 
     @app.middleware("http")
     async def limit(request: Request, call_next: Callable) -> Response:
+        if int(request.headers.get("content-length") or 0) > MAX_BODY:
+            return error_response(AppError(413, "too_large", f"This file is larger than {MAX_FILE_MB} MB."))
         if price := cost(request.method, request.url.path):
             try:
                 limits.spend(request.client.host if request.client else "", price)
@@ -298,7 +304,7 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
 
     # --- Speech ---
 
-    def hear(audio: UploadFile) -> Transcript:
+    def hear(audio: UploadFile, listen: Callable[[bytes, str], Transcript] = sarvam.transcribe) -> Transcript:
         # Browsers send "audio/webm;codecs=opus". Sarvam rejects the codecs part.
         kind = (audio.content_type or "").split(";")[0].strip().lower()
         if kind not in AUDIO_TYPES:
@@ -308,7 +314,7 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
             raise AppError(422, "empty_audio", "Nothing was recorded. Check your microphone and try again.")
         if len(data) > MAX_AUDIO_BYTES:
             raise AppError(413, "audio_too_large", "The recording is too large. Keep it under 28 seconds.")
-        said = sarvam.transcribe(data, kind)
+        said = listen(data, kind)
         if not said.text:
             raise AppError(422, "no_speech", "No speech was heard. Move closer to the microphone and try again.")
         return said
@@ -326,8 +332,24 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
 
     @app.post("/api/documents/{doc_id}/transcribe")
     def transcribe(doc_id: str, audio: UploadFile) -> dict:
+        """The exact words, for an answer that will be marked."""
         store.get(doc_id)
         said = hear(audio)
+        return {"transcript": said.text, "language": said.language}
+
+    @app.post("/api/documents/{doc_id}/dictate")
+    def dictate(doc_id: str, audio: UploadFile) -> dict:
+        """The question a student meant: without "um" and changes of mind, and with terms spelled as in the notes."""
+        notes = "\n".join(p.text for p in store.get(doc_id).pages)
+
+        def listen(data: bytes, kind: str) -> Transcript:
+            try:
+                return sarvam.dictate(data, kind, notes)
+            except AppError as e:
+                if e.status < 500 and e.status != 429:
+                    raise
+                return sarvam.transcribe(data, kind)  # the plain words are still a question
+        said = hear(audio, listen)
         return {"transcript": said.text, "language": said.language}
 
     @app.post("/api/documents/{doc_id}/read-photo")
@@ -404,6 +426,33 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
         if not 0 <= n < len(lesson.scenes):
             raise AppError(404, "not_found", "This scene does not exist.")
         return say(doc, f"lesson:{lesson_id}:{n}", lambda: lesson.scenes[n].text, f"{lesson.language}-IN", lesson=True)
+
+    # --- Half a minute of a class, in another language ---
+
+    @app.post("/api/clips", status_code=201)
+    def new_clip(file: UploadFile, language: Annotated[Language, Form()], start: Annotated[float, Form(ge=0, le=86_400)] = 0) -> dict:
+        clip = cut(file.file, start)
+        try:
+            clip_limits.spend("")
+        except AppError as e:
+            raise AppError(429, "daily_limit", "Today's lecture clips are used up. Come back tomorrow. Everything else still works.") from e
+        return {"id": sarvam.dub(clip, f"{language}-IN"), "video": clip.video}
+
+    @app.get("/api/clips/{job}")
+    def get_clip(job: Annotated[str, PathParam(pattern=JOB_ID)]) -> dict:
+        dub = sarvam.dubbed(job)
+        return {"state": dub.state, "progress": dub.progress, "subtitles": bool(dub.subtitles)}
+
+    @app.get("/api/clips/{job}/{part}")
+    def clip_file(job: Annotated[str, PathParam(pattern=JOB_ID)], part: Literal["media", "subtitles"]) -> Response:
+        """Sarvam serves these as plain downloads, and Safari does not play those."""
+        dub = sarvam.dubbed(job)
+        address = dub.media if part == "media" else dub.subtitles
+        if not address:
+            raise AppError(404, "not_ready", "This clip is not ready.")
+        data = sarvam.download(address)
+        kind = "text/vtt" if part == "subtitles" else "audio/wav" if data[:4] == b"RIFF" else "video/mp4"
+        return Response(data, media_type=kind, headers={"Cache-Control": "private, max-age=3600"})
 
     # --- One-page revision notes ---
 

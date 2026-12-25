@@ -40,6 +40,7 @@ class Settings:
     threads: int = 100            # requests that can wait for a model at the same time
     requests_per_minute: int = 0  # paid requests per visitor; 0 = no limit. Set both limits on a public server
     requests_per_day: int = 0     # paid requests for everyone together
+    clips_per_day: int = 5        # lecture clips for everyone together: one can cost Rs 20 or a little more. 0 = no limit
 
 
 def load_settings() -> Settings:
@@ -69,4 +70,5 @@ def load_settings() -> Settings:
         threads=int(env("THREADS") or Settings.threads),
         requests_per_minute=int(env("REQUESTS_PER_MINUTE") or Settings.requests_per_minute),
         requests_per_day=int(env("REQUESTS_PER_DAY") or Settings.requests_per_day),
+        clips_per_day=int(env("CLIPS_PER_DAY") or Settings.clips_per_day),
     )

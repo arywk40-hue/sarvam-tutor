@@ -4,6 +4,7 @@ python-multipart>=0.0.37
 python-dotenv>=1.2,<2
 pydantic>=2.14,<3
 pymupdf>=2.3,<3
+av>=19,<20
 sarvamai>=0.1.52,<0.2
 trafilatura>=2.4,<3
 httpx>=0.28,<1

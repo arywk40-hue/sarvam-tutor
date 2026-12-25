@@ -78,6 +78,14 @@ def test_saaras_errors(status, body, code):
     assert e.value.code == code
 
 
+def test_dictate_request():
+    speech, seen = SarvamClient(Settings(api_key="test-key")), {}
+    speech._client = SimpleNamespace(dictate=SimpleNamespace(
+        transcribe=lambda **kw: seen.update(kw) or SimpleNamespace(text=" What is entropy? ", transcript="um what is entropy", language_code="en-IN")))
+    assert speech.dictate(b"x", "audio/webm", "n" * 90_000).text == "What is entropy?"
+    assert seen["file"] == ("question.webm", b"x", "audio/webm") and len(seen["context"]["reference"]) == 20_000
+
+
 def test_no_key():
     with pytest.raises(AppError) as e:
         SarvamClient(Settings()).transcribe(b"x", "audio/webm")

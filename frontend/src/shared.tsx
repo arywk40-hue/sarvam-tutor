@@ -45,9 +45,9 @@ export function useTask<K extends string>() {
 export const LANGUAGES: [Language, string][] = [["en", "English"], ["hi", "हिन्दी"], ["bn", "বাংলা"], ["gu", "ગુજરાતી"], ["kn", "ಕನ್ನಡ"],
   ["ml", "മലയാളം"], ["mr", "मराठी"], ["od", "ଓଡ଼ିଆ"], ["pa", "ਪੰਜਾਬੀ"], ["ta", "தமிழ்"], ["te", "తెలుగు"]];
 
-export function Languages({ value, onChange, disabled }: { value: Language; onChange: (l: Language) => void; disabled?: boolean }) {
+export function Languages({ value, onChange, disabled, label = "Study language" }: { label?: string; value: Language; onChange: (l: Language) => void; disabled?: boolean }) {
   return (
-    <select className="language" aria-label="Study language" lang={value} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as Language)}>
+    <select className="language" aria-label={label} lang={value} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as Language)}>
       {LANGUAGES.map(([id, name]) => <option key={id} value={id} lang={id}>{name}</option>)}
     </select>
   );
