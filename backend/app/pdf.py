@@ -80,12 +80,37 @@ def extract_pages(data: bytes, max_pages: int) -> list[Page]:
 
 
 def _page(page: pymupdf.Page) -> Page:
-    blocks = []
-    for x0, y0, x1, y1, text, _no, kind in page.get_text("blocks", sort=True):
-        text, box = _clean(text) if kind == 0 else "", (x0, y0, x1, y1)
-        if text and _valid(box):
-            blocks.append(Block(text, box))
+    found = [(text.strip(), (x0, y0, x1, y1)) for x0, y0, x1, y1, text, _no, kind in page.get_text("blocks", sort=True) if kind == 0]
+    found = _join_lines([(text, box) for text, box in found if text and _valid(box)], page.rect.width)
+    blocks = [Block(text, box) for raw, box in found if (text := _clean(raw))]
     return Page(page.number + 1, tuple(blocks), scanned=not blocks and bool(page.get_images()))
+
+
+ENDS = re.compile(r"[.!?:;\u0964]['\")\]\u2019\u201d]*$")
+ITEM = re.compile(r"[^\w\s\"'\u2018\u201c(\[]|\(?\w{1,3}[.)]\s")  # a bullet, "2." or "(b)"
+
+
+def _join_lines(blocks: list[tuple[str, BBox]], width: float) -> list[tuple[str, BBox]]:
+    """Some PDFs, such as web pages saved as PDF, give every line as its own block, which cuts sentences in half.
+
+    A line joins the one above only if that one is full width and its sentence isn't finished, so headings and lists stay apart.
+    """
+    out: list[tuple[str, BBox]] = []
+    last: BBox | None = None  # the box of the block added last, before joining
+    tall = 0.0
+    for text, box in blocks:
+        height = (box[3] - box[1]) / (text.count("\n") + 1)
+        if last and abs(box[0] - last[0]) < height / 2 and abs(height - tall) < height / 5 and -height / 2 < box[1] - last[3] < height:
+            edge = max(b[2] for _, b in blocks if abs(b[0] - box[0]) < height / 2)
+            full = last[2] - last[0] > max(width / 2, .85 * (edge - last[0]))
+            above, whole = out[-1]
+            if full and not ENDS.search(above) and not ITEM.match(text):
+                out[-1] = (f"{above}\n{text}", (min(whole[0], box[0]), whole[1], max(whole[2], box[2]), max(whole[3], box[3])))
+                last, tall = box, height
+                continue
+        out.append((text, box))
+        last, tall = box, height
+    return out
 
 
 @dataclass(frozen=True)
