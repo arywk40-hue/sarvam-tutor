@@ -37,7 +37,8 @@ Sarvam's APIs. It is not an official Sarvam product.
 | --- | --- |
 | Typed PDFs, doubts, viva, quiz, translation, speech, progress | Working against the live Sarvam API |
 | Mock paper | Working against the live Sarvam API; the spoken answers and time-up were tested with fake replies |
-| Video lesson | Built and tested with fake replies; not yet run against the live API |
+| Revision notes | Working against the live Sarvam API, tried on six pages in English and Hindi |
+| Video lesson | Working against the live Sarvam API, tried on one Hindi lesson |
 | Question from a photo | Working against the live Sarvam API, tried on one printed question. Diagrams are not read |
 | Links | Working. Tried on Wikipedia (English, Hindi, Tamil), arXiv, a DOI link, a Nature paper and six public GitHub links |
 | Viva in 11 languages | Working against the live Sarvam API. Marking was tried with synthetic speech, once or twice per language |
@@ -219,7 +220,6 @@ the live API. Everyone asks one doubt at the same moment, on an 8-core laptop:
 ## Limitations
 
 - A video lesson shows pages, titles and captions, not generated pictures or animation. Saving one takes as long as playing it.
-  Video lessons were tested with fake replies only, not yet with the live Sarvam API.
 - A mock paper takes 10 to 50 seconds to write. It can have fewer questions than planned when some fail the checks, and its
   marks are then lower than 20, 40 or 60. Marks are not a rank or a predicted exam score.
 - Prism and 105B can both be wrong. Checking lowers the chance of a bad citation or mark but does not remove it.
@@ -236,7 +236,7 @@ the live API. Everyone asks one doubt at the same moment, on an 8-core laptop:
 - Answers stop at 28 seconds, because the speech-to-text call accepts clips up to 30 seconds.
 - Recording needs `localhost` or an `https` address. Browsers block the microphone on plain `http` sites.
 - There are no accounts. Anyone who has a document's random ID can open it until the server restarts.
-- Revision notes on long PDFs are written from an even sample of the pages, and the app says how many. They have not run against the live API yet.
+- Revision notes on long PDFs are written from an even sample of the pages, and the app says how many.
 - The browser keeps a copy of the PDF. On a shared computer, use Change notes, then Forget these notes and my progress.
 - After a server restart, earlier questions, answers and an unfinished mock paper are lost, and scanned pages must be read again.
 
