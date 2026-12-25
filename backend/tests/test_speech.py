@@ -99,3 +99,17 @@ def test_bulbul_request():
         convert=lambda **kw: seen.update(kw) or SimpleNamespace(audios=["bXAz"])))
     assert speech.speak("x", "hi-IN") == b"mp3"
     assert (seen["model"], seen["language_code"], seen["speaker"]) == ("bulbul:v4-flash", "hi-IN", "ishita_hi_edtech")
+
+
+def test_a_lesson_can_have_its_own_voice_and_falls_back():
+    speech, used = SarvamClient(Settings(api_key="test-key", lesson_tts_model="other-voice")), []
+    def convert(**kw):
+        used.append(kw["model"])
+        if kw["model"] == "other-voice" and "fail" in kw["text"]:
+            raise ApiError(status_code=403, body="no access")
+        return SimpleNamespace(audios=["bXAz"])
+    speech._client = SimpleNamespace(text_to_speech=SimpleNamespace(convert=convert))
+    assert speech.speak("x", "hi-IN", lesson=True) == speech.speak("x", "hi-IN") == speech.speak("fail", "hi-IN", lesson=True) == b"mp3"
+    assert speech.speak("long " * 101, "hi-IN", lesson=True) == b"mp3"
+    usual = Settings.tts_model
+    assert used == ["other-voice", usual, "other-voice", usual, usual]

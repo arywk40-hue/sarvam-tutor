@@ -20,6 +20,7 @@ class Settings:
     stt_model: str = "saaras:v4"
     stt_mode: str = "codemix"  # English words in English, the rest in native script
     tts_model: str = "bulbul:v4-flash"
+    lesson_tts_model: str = ""  # another Sarvam voice model for video lessons; empty = the same as everywhere
     tts_speaker_en: str = "aparna_en_edtech"
     tts_speaker_hi: str = "ishita_hi_edtech"
     judge_model: str = "sarvam-prism"
@@ -48,6 +49,7 @@ def load_settings() -> Settings:
         chat_max_tokens=int(env("CHAT_MAX_TOKENS") or Settings.chat_max_tokens),
         stt_model=env("STT_MODEL") or Settings.stt_model,
         tts_model=env("TTS_MODEL") or Settings.tts_model,
+        lesson_tts_model=env("LESSON_TTS_MODEL", "").strip(),
         tts_speaker_en=env("TTS_SPEAKER_EN") or Settings.tts_speaker_en,
         tts_speaker_hi=env("TTS_SPEAKER_HI") or Settings.tts_speaker_hi,
         judge_model=env("JUDGE_MODEL") or Settings.judge_model,

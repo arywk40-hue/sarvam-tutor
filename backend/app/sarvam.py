@@ -28,6 +28,7 @@ EMBED_URL = "https://api.sarvam.ai/v2/embeddings"  # the SDK (0.1.52) has no met
 EMBED_BATCH = 64
 CONNECT_SECONDS = 3
 MAX_SPEECH_CHARS = 2500
+MAX_LESSON_CHARS = 500  # longer scenes use the usual voice
 SCAN_SECONDS = 150
 
 
@@ -60,8 +61,8 @@ class Sarvam(Protocol):
     def transcribe(self, audio: bytes, content_type: str) -> Transcript:
         """Saaras. Text of one short clip, empty if there was no speech."""
 
-    def speak(self, text: str, language: str) -> bytes:
-        """Bulbul. MP3 audio of `text` in a BCP-47 language."""
+    def speak(self, text: str, language: str, lesson: bool = False) -> bytes:
+        """Bulbul. MP3 audio of `text` in a BCP-47 language. A lesson can have a voice model of its own."""
 
     def translate(self, text: str, source: str, target: str) -> str:
         """Mayura. Everyday translation between two BCP-47 languages."""
@@ -181,11 +182,20 @@ class SarvamClient:
                 raise AppError(422, "bad_audio", "The recording could not be read. Please record again.") from e
         return Transcript((reply.transcript or "").strip(), reply.language_code)
 
-    def speak(self, text: str, language: str) -> bytes:
+    def speak(self, text: str, language: str, lesson: bool = False) -> bytes:
+        s = self._settings
+        if lesson and s.lesson_tts_model and len(text) <= MAX_LESSON_CHARS:
+            try:
+                return self._say(text, language, s.lesson_tts_model)
+            except AppError as e:
+                log.warning("The lesson voice failed (%s), so the usual one is used", e.code)
+        return self._say(text, language, s.tts_model)
+
+    def _say(self, text: str, language: str, model: str) -> bytes:
         s = self._settings
         speaker = {"en-IN": s.tts_speaker_en, "hi-IN": s.tts_speaker_hi, **SPEAKERS}.get(language, s.tts_speaker_en)
         with self._call("text-to-speech") as client:
-            reply = client.text_to_speech.convert(text=text[:MAX_SPEECH_CHARS], language_code=language, model=s.tts_model,
+            reply = client.text_to_speech.convert(text=text[:MAX_SPEECH_CHARS], language_code=language, model=model,
                                                   speaker=speaker, output_audio_codec="mp3")
         return base64.b64decode("".join(reply.audios))
 
