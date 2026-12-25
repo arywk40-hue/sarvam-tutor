@@ -102,6 +102,13 @@ def test_words_keep_their_page_when_only_the_formula_is_new(formula_is_right):
     (r"\frac{a}{b} = \sum_{i=1}^{N} x_{ij} + \beta", r"\frac{a}{b} = \sum_{i=1}^{N} x_{ij} + \beta"),
     (r"R = \text{sum of all} + \sqrt{x}", r"R = \text{sum of all} + \sqrt{x}"),
     (r"w_{t+1} = w_t - \alpha \frac{\partial L}{\partial w} \bigg|_{w_t}", r"w_{t+1} = w_t - \alpha \frac{\partial L}{\partial w} \bigg|_{w_t}"),
+    (r"\alpha \frac{\partial L}{\\partial w}", r"\alpha \frac{\partial L}{\partial w}"),
+    (r"\begin{matrix} a \\ab \end{matrix}", r"\begin{matrix} a \\ab \end{matrix}"),
     ("f(x)/(2)", "f(x)/(2)")])
 def test_half_written_formulas_are_completed(written, drawn):
     assert tidy(written) == drawn and tidy(drawn) == drawn
+
+
+def test_a_repeat_with_a_doubled_backslash_is_still_a_repeat():
+    text = r"The update rule is $w = w - \alpha \frac{\partial L}{\partial w}$."
+    assert display(text, r"w = w - \alpha \frac{\partial L}{\\partial w}") == ("The update rule is:", r"w = w - \alpha \frac{\partial L}{\partial w}")

@@ -97,6 +97,8 @@ NAMES = r"(new|old|max|min|train|test|total|pred|true|avg|in|out|final|initial)"
 
 def tidy(latex: str) -> str:
     """The way a textbook prints it, also when the model wrote half of it as plain text: sum_(i=1)^N, (partial L)/(partial w), w_new."""
+    if "\\begin" not in latex:  # outside a matrix, \\partial with two backslashes is one too many
+        latex = re.sub(r"\\{2,}(?=[a-zA-Z]{2})", lambda _: "\\", latex)
     out = re.sub(r"\\(?:text|mathrm)\{\s*([a-zA-Z]+)\s*\}", lambda m: "\\" + m[1] + " " if m[1] in GREEK.values() else m[0], latex)
     words: list[str] = []  # \text{...} is prose: "sum" stays a word in there
 
