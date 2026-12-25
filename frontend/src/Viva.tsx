@@ -1,0 +1,112 @@
+import { useEffect, useRef, useState } from "react";
+import { api, type Answer, type Grade, type Language, type Question, type Session, type Source, type Status } from "./api";
+import { fromViva } from "./cards";
+import { Listen } from "./Listen";
+import { toRevise } from "./memory";
+import { Recorder } from "./Recorder";
+import { PageView, STATUS, useTask } from "./shared";
+
+interface Asked { q: Question; source: Source | null; answer: Answer | null; grade: Grade | null; followed: boolean }
+
+/** `practise` asks about one page again. It comes from the progress report. */
+export function Viva({ doc, language, active, practise, saved, onScored }: {
+  doc: string; language: Language; active: boolean; practise: { page: number } | null; saved: Session["viva"]; onScored: () => void;
+}) {
+  const [asked, setAsked] = useState<Asked[]>(() => saved.map((a) => ({ ...a, source: null })));
+  const [at, setAt] = useState(Math.max(0, saved.length - 1));
+  const { busy, error, run } = useTask<"ask" | "follow" | "grade" | "source">();
+  const current = asked[at];
+  const id = current?.q.id;
+
+  const change = (qid: string, part: Partial<Asked>) => setAsked((all) => all.map((a) => (a.q.id === qid ? { ...a, ...part } : a)));
+  function add(q: Question) {
+    setAsked((all) => [...all, { q, source: null, answer: null, grade: null, followed: false }]);
+    setAt(asked.length);
+  }
+  const ask = (page?: number) => run("ask", async () => add(await api.ask(doc, language, page)));
+  const grade = (qid: string) => run("grade", async () => {
+    const g = await api.grade(doc, qid);
+    const q = asked.find((a) => a.q.id === qid)?.q;
+    change(qid, { grade: g });
+    if (q) toRevise(doc, fromViva(q, g));
+    onScored();
+  });
+  const reveal = () => run("source", async () => { change(id, { source: await api.source(doc, id) }); });
+  const followUp = () => run("follow", async () => { const q = await api.followUp(doc, id); change(id, { followed: true }); add(q); });
+
+  const handled = useRef(practise);
+  useEffect(() => {
+    if (practise && practise !== handled.current) { handled.current = practise; void ask(practise.page); }
+  });
+
+  const problem = error && <p role="alert" className="error inline">{error}</p>;
+  if (!current) {
+    return (
+      <div className="panel ready">
+        <h1>Ready for your viva?</h1>
+        <p className="lede">I ask, you answer aloud. Then I check your answer against the page it came from.</p>
+        <button className="dark" onClick={() => void ask()} disabled={!!busy}>{busy ? "Reading your notes…" : "Ask me a question"}</button>
+        {problem}
+      </div>
+    );
+  }
+  const points = current.grade?.points ?? current.source?.points;
+  return (
+    <>
+      <nav className="tabs" aria-label="Questions so far">
+        {asked.map((a, i) => (
+          <button key={a.q.id} aria-current={i === at ? "true" : undefined} onClick={() => setAt(i)}>
+            <span className="num">{String(i + 1).padStart(2, "0")}</span>{a.q.topic}
+          </button>
+        ))}
+      </nav>
+      <div className={points ? "panel work open" : "panel work"}>
+        <div className="column ask" key={id}>
+          <p className="cite">{current.q.follow_up ? "Follow-up, page" : "From page"} {current.q.page} of your notes</p>
+          <h1 lang={current.q.language} className="question">{current.q.question}</h1>
+          <Listen label="Hear the question" load={() => api.questionSpeech(doc, id)} />
+          {current.answer && (
+            <figure className="said">
+              <figcaption>You said</figcaption>
+              <blockquote lang={current.answer.language ?? "und"}>{current.answer.transcript}</blockquote>
+            </figure>
+          )}
+          {current.grade && (
+            <div className="result" role="status">
+              <h2>{current.grade.score === null ? "Not marked" : `${Math.round(current.grade.score * 100)}% of the answer`}</h2>
+              <p lang={current.q.language}>{current.grade.feedback}</p>
+              <Listen key={current.answer?.transcript} label="Hear the feedback" load={() => api.feedbackSpeech(doc, id)} />
+            </div>
+          )}
+          {active && <Recorder label={current.answer ? "Answer again" : "Answer aloud"} quiet={!!current.grade}
+                               send={(audio, signal) => api.answer(doc, id, audio, signal)}
+                               onAnswer={(answer) => { change(id, { answer, grade: null }); void grade(id); }} />}
+          {busy === "grade" && <p role="status" className="cite">Checking your answer against page {current.q.page}…</p>}
+          {current.answer && !current.grade && !busy && <button className="light" onClick={() => void grade(id)}>Check this answer</button>}
+          {problem}
+          {!points && <button className="quiet" onClick={() => void reveal()} disabled={!!busy}>Show the answer</button>}
+          {points && (
+            <div className="points">
+              <h2>A complete answer says</h2>
+              <ul lang={current.q.language}>
+                {points.map((p, i) => (
+                  <li key={i}>
+                    {"status" in p && <span className={`badge ${p.status as Status}`} lang="en">{STATUS[p.status as Status]}</span>}
+                    {p.point}<q lang="und">{p.quote}</q>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+        {points && <PageView doc={doc} shown={{ page: current.q.page, boxes: points.flatMap((p) => p.boxes) }} />}
+      </div>
+      <div className="next">
+        {current.grade && !current.q.follow_up && !current.followed && (
+          <button className="dark" onClick={() => void followUp()} disabled={!!busy}>{busy === "follow" ? "Thinking of one…" : "Ask me a follow-up"}</button>
+        )}
+        <button className="light" onClick={() => void ask()} disabled={!!busy}>{busy === "ask" ? "Finding another…" : "New question"}</button>
+      </div>
+    </>
+  );
+}
