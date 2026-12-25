@@ -1,17 +1,19 @@
 import { useRef, useState } from "react";
-import { api, type Depth, type Doubt, type Language } from "./api";
+import { api, type Depth, type Doubt, type Language, type Said } from "./api";
 import { Listen } from "./Listen";
 import { shrink } from "./photo";
 import { Recorder } from "./Recorder";
 import { LANGUAGES, PageView, useTask, type Shown } from "./shared";
 
 const LONGEST = 1000;
+const onPage = (s: Said): s is Said & { page: number } => s.page !== null;
+const firstPage = (d: Doubt | undefined): Shown | null => d?.statements.find(onPage) ?? null;
 
 export function Doubts({ doc, language, active, saved }: { doc: string; language: Language; active: boolean; saved: Doubt[] }) {
   const [text, setText] = useState("");
   const [depth, setDepth] = useState<Depth>("brief");
   const [turns, setTurns] = useState<Doubt[]>(() => [...saved].reverse());
-  const [shown, setShown] = useState<Shown | null>(saved[saved.length - 1]?.statements[0] ?? null);
+  const [shown, setShown] = useState<Shown | null>(firstPage(saved[saved.length - 1]));
   const { busy, error, run } = useTask<"ask" | "photo">();
   const [checked, setChecked] = useState(true);   // text read from a photo waits for the student's eye
   const picker = useRef<HTMLInputElement>(null);
@@ -22,7 +24,7 @@ export function Doubts({ doc, language, active, saved }: { doc: string; language
     setTurns((all) => [turn, ...all]);
     setChecked(true);
     setText((now) => (now === asked ? "" : now));   // keep what was typed while waiting
-    setShown(turn.statements[0] ?? null);
+    setShown(firstPage(turn));
   });
 
   const read = (file: File | undefined) => {
@@ -37,7 +39,7 @@ export function Doubts({ doc, language, active, saved }: { doc: string; language
       <div className="column">
         <form className="compose" onSubmit={(e) => { e.preventDefault(); if (text.trim().length > 1) void ask(); }}>
           <label htmlFor="doubt"><h1>What's confusing you?</h1></label>
-          <textarea id="doubt" rows={2} maxLength={LONGEST} value={text} placeholder="Type in any Indian language or a mix, ask aloud or add a photo"
+          <textarea id="doubt" rows={2} maxLength={LONGEST} value={text} placeholder="Ask anything, in your own words and any Indian language"
                     onPaste={(e) => { const f = [...e.clipboardData.files].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); read(f); } }}
                     onChange={(e) => setText(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
@@ -77,17 +79,18 @@ function Turn({ doc, turn, shown, onShow }: { doc: string; turn: Doubt; shown: S
   return (
     <article className="turn">
       <h2 lang="und">{turn.question}</h2>
-      {!turn.found && <p>Your notes don't cover this, so I won't guess. Try asking about something in the PDF.</p>}
-      {turn.found && (
+      {!turn.found && <p className="cite">Your notes don't cover this, so I answered from general knowledge.</p>}
+      {turn.statements.length > 0 && (
         <>
           <ul className="statements" lang={view.language}>
             {turn.statements.map((s, i) => (
               <li key={i}>{view.texts[i]}{" "}
-                <button className="chip" lang="en" aria-pressed={s === shown} onClick={() => onShow(s)}>Page {s.page}</button>
+                {onPage(s) && <button className="chip" lang="en" aria-pressed={s === shown} onClick={() => onShow(s)}>Page {s.page}</button>}
+                {turn.found && s.origin === "general" && <span className="aside" lang="en">Not in your notes</span>}
               </li>
             ))}
           </ul>
-          {turn.partly && <p className="cite">Your notes only touch on this, so the answer may be incomplete.</p>}
+          {turn.partly && <p className="cite">I left out some points I couldn't confirm, so this may be incomplete.</p>}
           <div className="actions">
             <Listen key={view.language} label="Listen" load={() => api.doubtSpeech(doc, turn.id, view.language)} />
             <label className="select">Read in{" "}

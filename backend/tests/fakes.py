@@ -48,10 +48,17 @@ class FakeSarvam:
         self.heard, self.yes, self.pick, self.blocks = heard, yes, pick, list(blocks)
         self.vectors = vectors
         self.calls: list[list[dict]] = []
+        self.meant: dict | Exception = {}  # what the understanding step replies; empty: the question as it is
+        self.read: list[str] = []          # what that step was sent
         self.cover = "full"
         self.used: list[tuple] = []
 
     def json(self, messages, name, schema):
+        if name == "understand":
+            self.read.append(messages[1]["content"])
+            if isinstance(self.meant, Exception):
+                raise self.meant
+            return json.dumps(self.meant)
         self.calls.append(messages)
         reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
         if isinstance(reply, Exception):
@@ -63,6 +70,8 @@ class FakeSarvam:
 
     def choose(self, state, questions):
         def one(text, options):
+            if "teach" in options:  # is it small talk after all
+                return {k: float(k == "talk") for k in options}
             if "none" in options:  # how much of a doubt the notes cover
                 return {k: 0.9 if k == self.cover else 0.05 for k in options}
             chosen = self.pick(text) if self.pick else next(

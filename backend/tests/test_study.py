@@ -101,14 +101,6 @@ def test_answer_cites_passages_and_drops_unsupported_statements():
     assert len(ask(FakeSarvam(GOOD_ANSWER, yes=lambda t: 0.1 if "remedy" in t else 0.9)).statements) == 1
 
 
-@pytest.mark.parametrize("cover,found,partly", [("full", True, False), ("brief", True, True), ("none", False, False)])
-def test_coverage(cover, found, partly):
-    sarvam = FakeSarvam(GOOD_ANSWER)
-    sarvam.cover = cover
-    d = ask(sarvam)
-    assert (d.found, d.partly, bool(d.statements)) == (found, partly, found)
-
-
 def test_answer_that_is_never_supported_is_an_error():
     sarvam = FakeSarvam(GOOD_ANSWER, yes=lambda t: 0.1)
     with pytest.raises(AppError) as e:
@@ -131,8 +123,9 @@ def test_the_named_passage_goes_first_unless_another_is_a_near_copy():
 
 
 def test_saying_the_notes_do_not_answer_is_not_an_answer():
-    d = ask(FakeSarvam({"topic": "Axis", "statements": [{"text": "The notes do not state what the axis shows.", "passage": 1}]}))
-    assert not d.found and not d.statements
+    refusal = {"topic": "Axis", "statements": [{"text": "The notes do not state what the axis shows.", "passage": 1}]}
+    sarvam = FakeSarvam(refusal, GOOD_ANSWER)
+    assert len(ask(sarvam).statements) == 2 and "Always answer" in sarvam.calls[1][-1]["content"]
 
 
 def test_modes_change_the_instructions():

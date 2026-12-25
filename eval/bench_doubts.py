@@ -1,4 +1,4 @@
-"""Ask the gold questions through the real doubt pipeline. Reports time, citations and refusals.
+"""Ask the gold questions through the real doubt pipeline. Reports time, citations and what is outside the notes.
 
 Run from backend/ (this calls Sarvam and uses credits):
     .venv/bin/python ../eval/bench_doubts.py --set dev --out ../eval/results/dev.json
@@ -104,7 +104,7 @@ def main() -> None:
             d, error = None, e.code
         took = time.monotonic() - t
         time.sleep(o.gap)
-        got = {s.page for s in d.statements} if d else set()
+        got = {s.page for s in d.statements if s.page} if d else set()
         return {"id": g["id"], "type": g["type"], "question": g["question"], "seconds": round(took, 2), "error": error,
                 "found": bool(d and d.found), "want": sorted({x["page"] + shift for x in g["gold"]}), "got": sorted(got),
                 "answer": [s.text for s in d.statements] if d else [], "calls": [[n, round(s, 2)] for n, s in sarvam.calls]}
@@ -117,9 +117,9 @@ def main() -> None:
     summary = {
         "answered_from_right_page": f"{sum(bool(set(r['want']) & set(r['got'])) for r in inside)}/{len(inside)}",
         "every_gold_page_cited": f"{sum(set(r['want']) <= set(r['got']) for r in inside)}/{len(inside)}",
-        "wrongly_refused": f"{sum(not r['found'] and not r['error'] for r in inside)}/{len(inside)}",
-        "off_material_refused": f"{sum(not r['found'] for r in outside)}/{len(outside)}",
-        "vague_not_guessed": f"{sum(not r['found'] for r in vague)}/{len(vague)}",
+        "wrongly_called_outside_the_notes": f"{sum(not r['found'] and not r['error'] for r in inside)}/{len(inside)}",
+        "off_material_marked_as_outside": f"{sum(not r['found'] for r in outside)}/{len(outside)}",
+        "vague_answered": f"{sum(bool(r['answer']) for r in vague)}/{len(vague)}",
         "seconds_median": secs and round(statistics.median(secs), 2), "seconds_p90": secs and secs[int(.9 * (len(secs) - 1))],
         "seconds_max": secs and secs[-1], "prepare_seconds": prepare and round(prepare, 2)}
     stages = defaultdict(list)

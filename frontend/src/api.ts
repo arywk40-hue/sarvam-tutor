@@ -9,7 +9,9 @@ export interface Answer { transcript: string; language: string | null }
 export type Status = "covered" | "partial" | "missed" | "unclear";
 export interface Grade { page: number; score: number | null; feedback: string; points: (Point & { status: Status })[] }
 export type Depth = "brief" | "detailed";
-export interface Doubt { id: string; question: string; language: Language; mode: Depth; found: boolean; partly: boolean; statements: (Cited & { text: string })[] }
+export interface Doubt { id: string; question: string; language: Language; mode: Depth; found: boolean; partly: boolean; statements: Said[] }
+/** page: one passage states it. notes: the notes as a whole do. general: background from outside the notes. chat: small talk. */
+export interface Said { text: string; origin: "page" | "notes" | "general" | "chat"; page: number | null; quote: string; boxes: number[][] }
 export interface QuizQuestion { id: string; topic: string; question: string; options: string[]; language: Language }
 export interface QuizResult extends Cited { choice: number; answer: number; explanation: string }
 export interface Progress { page: number; topic: string; answers: number; score: number }

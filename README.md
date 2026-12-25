@@ -3,10 +3,11 @@
 A study app for your own lecture notes. Upload a typed or scanned PDF, or paste a link to a website, research paper or
 GitHub repo, then:
 
-- **Ask a doubt**, typed or spoken, in 11 Indian languages, English included, or a mix. The answer comes only from your notes and every statement
-  links to its page. Choose a brief or detailed answer, and read it or
-  hear it in 11 Indian languages, English included. If the notes don't cover it, the app
-  says so.
+- **Ask a doubt**, typed or spoken, in 11 Indian languages, English included, or a mix. Ask in your own words: "what is my professor trying
+  to teach", "page 2 samjhao" and "simpler please" all work. The answer comes from your notes first, with a link to the page.
+  Background that the notes leave out is marked "Not in your notes". Choose a brief or detailed answer, and read it or
+  hear it in 11 Indian languages, English included. If the notes don't cover a question at all, the
+  app says so and answers from general knowledge.
 - **Viva Mode** asks a question aloud. You answer aloud, each expected point is marked against the page, and you get spoken
   feedback and one follow-up on what you missed.
 - **Quiz** gives up to five multiple-choice questions. A second model has to reach the same answer before you see one.
@@ -118,9 +119,9 @@ React + Vite ── /api ──> FastAPI
                             │        └─> numbered passages, each tied to its page and place
                             ├── our search ............ keywords + meaning, merged; finds the right parts of long notes
                             │        └─ EmbeddingGemma 2 on Sarvam ... vectors for search by meaning
-                            ├── Sarvam 105B ........... writes questions, answers and quizzes that cite passage numbers
+                            ├── Sarvam 105B ........... writes understands the doubt; writes questions, answers and quizzes
                             ├── our checks ............ schema, passage numbers, repeats; up to 3 tries
-                            ├── Sarvam Prism .......... does the passage support this? is the doubt covered? marks the viva
+                            ├── Sarvam Prism .......... does the passage support this? is this fact right? marks the viva
                             ├── Saaras ................ speech to text
                             ├── Bulbul ................ text to speech
                             └── Mayura ................ translates checked answers
@@ -137,11 +138,14 @@ React + Vite ── /api ──> FastAPI
   own text. Every address and redirect is checked, so a link can't reach private machines.
 - Languages other than English and Hindi are written and checked in English. Only the checked text is translated, in one
   request per question.
+- `backend/app/understand.py` reads each doubt before anything is searched. Sarvam 105B sees the message, an outline of the notes
+  and the last doubts, and returns a clear question, whether it is about one thing or the whole lecture, the page it names, and
+  the language. If that reply is unusable, the doubt is used as typed.
 - `backend/app/search.py` picks the 8 best parts of long notes for a doubt. It merges BM25 keyword ranking with embedding
   ranking (reciprocal rank fusion) and always keeps a part whose heading the student names. If embeddings fail, keywords
   still work.
-- The answer is written while Prism checks whether the notes cover the doubt, so that check adds no waiting. If the model
-  gives a wrong passage number, our code tries the closest passage too, and Prism must still approve it.
+- Prism checks every statement of an answer against the passage it cites, or against the notes as a whole. Background from general
+  knowledge is kept only if Prism takes it to be correct and the notes don't say the opposite. If the model gives a wrong passage number, our code tries the closest passage too, and Prism must still approve it.
 - Prism marks each viva point as covered, partial or missed. Our code works out the score and writes the feedback. If
   Prism has no clear favourite, the point is shown as "Couldn't judge" and left out of the score.
 - `backend/app/store.py` keeps everything in memory. It is gone when the server restarts.
@@ -152,8 +156,8 @@ React + Vite ── /api ──> FastAPI
 
 | Product | Used for |
 | --- | --- |
-| Sarvam 105B (`sarvam-105b`) | Writing questions, answers, quizzes and lesson scripts |
-| Sarvam Prism (`sarvam-prism`) | Checking citations and quiz keys, marking viva answers, spotting doubts the notes don't cover |
+| Sarvam 105B (`sarvam-105b`) | Understanding doubts in any wording, and writing questions, answers, quizzes and lesson scripts |
+| Sarvam Prism (`sarvam-prism`) | Checking citations and quiz keys, checking facts that are not in the notes, and marking viva answers |
 | Token Factory (`embeddinggemma-2`, an open embedding model) | Finding the right part of long notes, also when a Hindi doubt meets English notes, and spotting reworded repeats in a mock paper |
 | Saaras (`saaras:v4`, `codemix`) | Spoken doubts and viva answers |
 | Bulbul (`bulbul:v4-flash`) | Reading questions, feedback and answers aloud, and narrating lessons |
@@ -161,6 +165,9 @@ React + Vite ── /api ──> FastAPI
 | Document AI (Parse) | Scanned pages, and questions photographed from a book |
 
 ## Results
+
+These doubt results are from before 25 December. Since then the app also understands loosely worded doubts and answers from general
+knowledge when the notes don't cover something, so the refusal numbers below no longer describe it.
 
 **Doubts.** We asked the 72 held-out questions from our earlier project before and after bringing its search design over
 (23 December 2026, live API, one run each, two questions at a time). The long PDF is the same notes hidden among 110 pages
@@ -193,7 +200,7 @@ of the short PDF gave 45 of 50 on a right page, 43 of 50 with every page, 1 wron
 ## Scaling
 
 The first limit is not this server. It is Sarvam's rate limit, about 60 writing calls a minute for one account, and one
-doubt needs one writing call. A bigger server or more servers do not raise it.
+doubt needs two writing calls, a short one to understand it and one to answer it. A bigger server or more servers do not raise it.
 
 `backend/app/pace.py` is a queue in front of Sarvam. Before it, a crowd got errors. Now later calls wait for their turn, and
 a queue that is too long is refused at once. Pages that need no model use no thread, so waiting requests do not hold them up.
@@ -226,8 +233,9 @@ the live API. Everyone asks one doubt at the same moment, on an 8-core laptop:
 - Translations are not checked against the page. The original answer is.
 - Scans are read up to 20 pages at a time, and each page is billed. Pictures and graphs are left out, because the text
   Document AI returns for them is a description, not something written on the page.
-- For long notes, a doubt is answered from the 8 best parts, about a page each. A question about the whole document, such
-  as "summarise everything", sees only those.
+- For long notes, a doubt is answered from the 8 best parts, about a page each. A question about the whole lecture reads
+  up to about 20,000 characters, spread evenly over the pages.
+- Background marked "Not in your notes" has no page to check it against. Prism judges it, and Prism can be wrong.
 - GitHub links work for public repos only. GitHub allows 60 open requests an hour from one server and a repo takes 2, so a
   busy public server can open about 30 repos an hour.
 - Links work for public pages with their text in the HTML. Pages behind a login, paywall or bot check, pages built only by

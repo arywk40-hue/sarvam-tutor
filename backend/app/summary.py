@@ -9,6 +9,7 @@ from app.errors import AppError
 from app.llm import Language, Rejected, Source, Strict, check_new, check_subject, check_text, in_language, number, source, write, write_in
 from app.pdf import Page
 from app.sarvam import Sarvam
+from app.search import spread
 from app.tutor import DENIAL, prove, without_aside
 from app.viva import usable_pages
 
@@ -65,13 +66,6 @@ Rules:
 Reply with JSON only."""
 
 
-def _fitting(pages: list[Page]) -> list[Page]:
-    """As many pages as one section can read, spread evenly, so that a long chapter is not cut off after its start."""
-    size = sum(len(b.text) for p in pages for b in p.blocks)
-    keep = max(1, min(len(pages), int(len(pages) * MAX_SECTION_CHARS / max(1, size))))
-    return [pages[int(i * len(pages) / keep)] for i in range(keep)]
-
-
 def _section(sarvam: Sarvam, pages: list[Page], language: Language) -> Section | None:
     # Pages differ in length, so even the chosen ones can be a little too long: leave room before the text is cut.
     cited, text = number(pages, MAX_SECTION_CHARS * 3 // 2)
@@ -101,7 +95,7 @@ def _translated(sarvam: Sarvam, s: Section, language: Language) -> Section:
 def write_summary(sarvam: Sarvam, pages: list[Page], language: Language) -> Summary:
     usable = sorted(usable_pages(pages, [], random.Random(0)), key=lambda p: p.number)
     n = min(SECTIONS, len(usable))
-    groups = [_fitting(usable[i * len(usable) // n:(i + 1) * len(usable) // n]) for i in range(n)]
+    groups = [spread(usable[i * len(usable) // n:(i + 1) * len(usable) // n], MAX_SECTION_CHARS) for i in range(n)]
     with ThreadPoolExecutor(3) as pool:
         drafts = list(pool.map(lambda g: _section(sarvam, g, language), groups))
         kept: list[Section] = []

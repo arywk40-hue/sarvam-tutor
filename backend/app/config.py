@@ -15,8 +15,8 @@ class Settings:
     chat_model: str = "sarvam-105b"
     # Reasoning tokens count toward max_tokens, so both are always sent explicitly.
     chat_reasoning_effort: str = "low"
-    # A question needs a few hundred tokens. The cap stops the occasional runaway reply (the Starter plan allows 4096).
-    chat_max_tokens: int = 1024
+    # A detailed answer with its reasoning can pass 1,000. The cap stops the occasional runaway reply (the Starter plan allows 4096).
+    chat_max_tokens: int = 2048
     stt_model: str = "saaras:v4"
     stt_mode: str = "codemix"  # English words in English, the rest in native script
     tts_model: str = "bulbul:v4-flash"

@@ -11,6 +11,7 @@ from app.llm import Language, Rejected, Source, Strict, check_text, in_language,
 from app.sarvam import Sarvam
 from app.search import Notes
 from app.tutor import DENIAL, MAX_NOTES_CHARS, prove, when_covered, without_aside
+from app.understand import understand
 
 MIN_SCENES = 2
 TOPICS = 6
@@ -63,7 +64,13 @@ Reply with JSON only."""
 
 def write_lesson(sarvam: Sarvam, notes: Notes, topic: str, language: Language) -> Lesson:
     nothing = Lesson(topic=topic, language=language, found=False, scenes=[])
-    cited, text = number(notes.search(topic), MAX_NOTES_CHARS)
+    asked = topic
+    pages = notes.search(topic)
+    if topic not in topics(notes):  # the student's own words, such as "explain the whole chapter"
+        meant = understand(sarvam, notes, f"Make a lesson: {topic}", [])
+        asked = meant.question
+        pages = notes.whole(meant.first_page, meant.last_page) if meant.kind == "overview" or meant.first_page else notes.search(topic, asked)
+    cited, text = number(pages, MAX_NOTES_CHARS)
     if not cited:
         return nothing
 
@@ -78,8 +85,8 @@ def write_lesson(sarvam: Sarvam, notes: Notes, topic: str, language: Language) -
         shown = in_language(sarvam, [x for i in proof for x in (titles[i], said[i])], language)
         return [Scene(title=shown[2 * k], text=shown[2 * k + 1], **source(cited[n]).model_dump()) for k, n in enumerate(proof.values())]
 
-    user = f"<notes>\n{text}\n</notes>\n\nTopic of the lesson: {topic}\n\n{write_in(language)}"
-    scenes, _ = when_covered(sarvam, text, f"Doubt: Explain {topic}",
+    user = f"<notes>\n{text}\n</notes>\n\nTopic of the lesson: {topic}\nWhat the student means: {asked}\n\n{write_in(language)}"
+    scenes, _ = when_covered(sarvam, text, f"Doubt: {asked if asked != topic else 'Explain ' + topic}",
                              lambda: write(sarvam, SYSTEM, user, "video_lesson", SCHEMA, DraftLesson, accept), nothing=[])
     if scenes is None:
         raise AppError(502, "no_lesson", "A lesson that matches your notes could not be made this time. Try again.")

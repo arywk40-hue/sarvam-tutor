@@ -26,6 +26,7 @@ NAMED_KEEP = 4        # parts kept because the question names their heading
 HEADING_WORDS = 10    # a short line that does not end a sentence is a heading
 HEADING_PARTS = 3     # a heading on more parts than this is generic ("Example") and protects nothing
 PART_CHARS = 1200
+WHOLE_CHARS = 20_000    # of the notes read for a question about all of them
 WAIT_SECONDS = 20
 QUERY = "task: search result | query: "
 
@@ -62,6 +63,13 @@ def _parts(page: Page) -> list[Part]:
         out[-1].append(b)
         size += len(b.text)
     return [Part(page.number, title, tuple(blocks)) for blocks in out]
+
+
+def spread(pages: list[Page], max_chars: int) -> list[Page]:
+    """As many whole pages as fit, spread evenly, so that a long chapter is not cut off after its start."""
+    size = sum(len(b.text) for p in pages for b in p.blocks)
+    keep = max(1, min(len(pages), int(len(pages) * max_chars / max(1, size))))
+    return [pages[int(i * len(pages) / keep)] for i in range(keep)] if pages else []
 
 
 class Notes:
@@ -129,15 +137,20 @@ class Notes:
                  if len(name) > 2 and len(ids) <= HEADING_PARTS and f" {name} " in q for i in sorted(ids)]
         return list(dict.fromkeys(found))[:NAMED_KEEP]
 
-    def search(self, question: str, earlier: str = "") -> list[Page]:
-        """The best parts, as pages in reading order. `earlier` helps a follow-up doubt such as "but why?"."""
+    def whole(self, first: int = 0, last: int = 0) -> list[Page]:
+        """The notes from start to end, or the named pages, for a question about all of it."""
+        pages = [p for p in self.pages if p.blocks and (not first or first <= p.number <= last)]
+        return spread(pages, WHOLE_CHARS)
+
+    def search(self, *wordings: str) -> list[Page]:
+        """The best parts, as pages in reading order. The same question can be given in several wordings."""
         if len(self.parts) <= FINAL_K:
             return [p for p in self.pages if p.blocks]
-        texts = [question, *([f"{earlier} {question}"] if earlier else [])]
+        texts = list(dict.fromkeys(w for w in wordings if w.strip()))
         merged: dict[int, float] = {}
         for ranks in [*(self._by_words(t) for t in texts), *self._by_meaning(texts)]:
             for place, i in enumerate(ranks[:50], 1):
                 merged[i] = merged.get(i, 0) + 1 / (RRF_K + place)
         best = sorted(merged, key=lambda i: (-merged[i], i))
-        chosen = list(dict.fromkeys([*self._named(texts[-1]), *best]))[:FINAL_K]
+        chosen = list(dict.fromkeys([*self._named(" \n ".join(texts)), *best]))[:FINAL_K]
         return [Page(self.parts[i].page, self.parts[i].blocks) for i in sorted(chosen)]

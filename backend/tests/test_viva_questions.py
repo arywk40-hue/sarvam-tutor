@@ -167,7 +167,7 @@ def test_request_sets_model_limits_and_schema():
     message = SimpleNamespace(content='{"a":1}')
     chat, seen = sarvam(SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason="stop")]))
     assert chat.json([], "x", {"type": "object"}) == '{"a":1}'
-    assert seen["model"] == "sarvam-105b" and seen["max_tokens"] == 1024 and seen["reasoning_effort"] == "low"
+    assert seen["model"] == "sarvam-105b" and seen["max_tokens"] == 2048 and seen["reasoning_effort"] == "low"
     assert seen["response_format"]["json_schema"]["strict"] is True
 
 

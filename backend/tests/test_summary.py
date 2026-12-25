@@ -9,7 +9,8 @@ from app.config import Settings
 from app.limits import SUMMARY_COST, cost
 from app.main import create_app
 from app.pdf import Block, Page
-from app.summary import MAX_SECTION_CHARS, _fitting
+from app.search import spread
+from app.summary import MAX_SECTION_CHARS
 from tests.fakes import PAGE_1, FakeSarvam, make_pdf
 
 FACTS = ("Weights move against the gradient.", "Large rates overshoot badly.", "Small rates train slowly.", "Schedules lower the rate over time.",
@@ -82,9 +83,9 @@ def test_other_languages_and_speech():
 
 def test_a_long_part_is_sampled_evenly():
     pages = [Page(i, (Block("x" * 3000, (0, 0, 1, 1)),)) for i in range(1, 41)]
-    kept = [p.number for p in _fitting(pages)]
+    kept = [p.number for p in spread(pages, MAX_SECTION_CHARS)]
     assert len(kept) == MAX_SECTION_CHARS // 3000 and kept == [1, 11, 21, 31]
-    assert _fitting(pages[:2]) == pages[:2]
+    assert spread(pages[:2], MAX_SECTION_CHARS) == pages[:2]
 
 
 def test_cost():
