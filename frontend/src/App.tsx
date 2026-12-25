@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Doc, type Language, type Progress, type Session } from "./api";
+import { Account, useAccount } from "./Account";
 import { Chats } from "./PastChats";
 import { allChats, chatOf, newChat, removeChat, saveChat, type Chat } from "./chats";
 import { Doubts } from "./Doubts";
@@ -45,6 +46,11 @@ export function App() {
   const [chats, setChats] = useState<Chat[]>([]);
   const listChats = () => void allChats().then(setChats);
   useEffect(listChats, []);
+  const account = useAccount(() => {
+    listChats();
+    if (chat) void chatOf(chat.id).then((c) => { if (c) setChat((now) => (now?.id === c.id && now.turns.length !== c.turns.length ? c : now)); });   // it went on elsewhere
+  });
+  const changed = () => { listChats(); account.syncSoon(); };
   const picking = !opening && !problem && (!doc || changing);
   const ready = !!doc && !!session && !picking && !opening && !problem && doc.pages_with_text > 0;
 
@@ -54,7 +60,7 @@ export function App() {
   }
   /** The open chat, which is also the one that comes back after a refresh. */
   const talk = (c: Chat) => { stopAudio(); setChat(c); keep({ chat: c.id }); };
-  async function add(doc: Doc, file: File | null) { await keepNotes(doc, language, file); setNews(""); talk(newChat(doc)); open(fresh(doc), "doubts"); }
+  async function add(doc: Doc, file: File | null) { await keepNotes(doc, language, file); setNews(""); talk(newChat(doc)); open(fresh(doc), "doubts"); account.syncSoon(); }
   const upload = (file: File) => run("upload", async () => add(await api.upload(file), file));
   const link = (url: string) => run("link", async () => add(await api.link(url), null));
   const scan = () => run("scan", async () => { const d = await api.scan(doc!.id, language); setDoc(d); await keepRead(d.id).catch(() => {}); });
@@ -81,7 +87,7 @@ export function App() {
     setDoc((d) => (d?.id === again.id ? again : d));   // scanned pages have to be read again
     setNews("The server had restarted, so I added your notes again. Your progress is kept, but viva and quiz questions from before may need a new start.");
   }), []);
-  const drop = () => { stopAudio(); setDoc(null); setSession(null); setChat(null); setNews(""); setProblem(""); setChanging(false); void forget().then(listChats); };
+  const drop = () => { stopAudio(); setDoc(null); setSession(null); setChat(null); setNews(""); setProblem(""); setChanging(false); void forget().then(changed); };
   async function openChat(c: Chat) {
     const now = await chatOf(c.id) ?? c;   // an answer may have arrived since the list was made
     if (now.doc === doc?.id && ready) { talk(now); go("doubts"); return; }
@@ -90,8 +96,8 @@ export function App() {
     keep({ chat: now.id, mode: "doubts" }); setLanguage(kept()?.language ?? "en");
     await reopen(); setNews("");
   }
-  const dropChat = (c: Chat) => void removeChat(c.id).then(() => { listChats(); if (c.id === chat?.id && doc) talk(newChat(doc)); });
-  const scored = () => { if (doc) keepProgress(doc.id); };
+  const dropChat = (c: Chat) => void removeChat(c.id).then(() => { changed(); if (c.id === chat?.id && doc) talk(newChat(doc)); });
+  const scored = () => { if (doc) void keepProgress(doc.id).then(account.syncSoon); };
 
   const practisePage = (page: number) => { setPractise({ page }); go("viva"); };
 
@@ -100,18 +106,19 @@ export function App() {
       <p className="notice"><Sparkles /><span>An independent project for the Sarvam Year-End Hackathon</span><Sparkles /></p>
       <header>
         <span className="brand">Sarvam Tutor</span>
-        {doc && !picking && !opening && (
-          <div className="session">
+        <div className="session">
+          {doc && !picking && !opening && <>
             {doc.url ? <a className="file" title={doc.name} href={doc.url} target="_blank" rel="noreferrer">{doc.name}</a> : <span className="file" title={doc.name}>{doc.name}</span>}
             <button className="light small" onClick={() => { stopAudio(); setChanging(true); }} disabled={!!busy || exam}>Change notes</button>
-          </div>
-        )}
+          </>}
+          <Account account={account} disabled={exam} />
+        </div>
       </header>
       <main>
         {!ready && (
           <div className="hero">
             <h1>{opening || problem ? "Welcome back" : doc && !picking ? "These notes are scanned" : "Learn from your notes, out loud"}</h1>
-            <p className="lede">{opening || problem ? "Your notes and progress are saved in this browser." : doc && !picking ? "I need to read the pages before we can start." : "Add a PDF, a website, a research paper or a GitHub repo. Ask doubts, watch a lesson, face a viva and take quizzes in 11 Indian languages, and see the page behind every answer."}</p>
+            <p className="lede">{opening || problem ? "Your notes and progress are saved." : doc && !picking ? "I need to read the pages before we can start." : "Add a PDF, a website, a research paper or a GitHub repo. Ask doubts, watch a lesson, face a viva and take quizzes in 11 Indian languages, and see the page behind every answer."}</p>
           </div>
         )}
         {error && <p role="alert" className="error">{error}</p>}
@@ -125,10 +132,10 @@ export function App() {
                 <button className="quiet" onClick={drop}>Forget these notes, chats and progress</button>
               </div>
             )}
-            {picking && <Drop busy={busy} onFile={upload} onLink={link} />}
+            {picking && <Drop busy={busy} onFile={upload} onLink={link} where={account.person ? "Your notes and chats are saved in your account. Nobody else can see them." : account.client ? "You can study without signing in. Your notes and chats are then saved only in this browser, and nobody else who opens this site sees them." : "No login needed. Your notes and chats are saved in this browser, so other people who open this site see only their own."} />}
             {picking && doc && (
               <div className="next">
-                <span>{doc.name} stays saved in this browser, with its chats and progress.</span>
+                <span>{doc.name} stays saved, with its chats and progress.</span>
                 <button className="light" onClick={() => void reopen()} disabled={!!busy}>Back to {doc.name}</button>
                 <button className="quiet" onClick={drop} disabled={!!busy}>Forget these notes, chats and progress</button>
               </div>
@@ -165,7 +172,7 @@ export function App() {
                 {news && <p className="next" role="status">{news} <button className="quiet" onClick={() => setNews("")}>OK</button></p>}
                 {doc.note && <p className="next">{doc.note}</p>}
                 {/* Modes stay mounted, so switching between them keeps the conversation. */}
-                <div className="mode" hidden={mode !== "doubts"}><Doubts key={chat.id} doc={doc.id} language={language} active={mode === "doubts"} chat={chat} chats={chats} onSaved={listChats} onNew={() => talk(newChat(doc))} onOpen={(c) => void openChat(c)} onRemove={dropChat} /></div>
+                <div className="mode" hidden={mode !== "doubts"}><Doubts key={chat.id} doc={doc.id} language={language} active={mode === "doubts"} chat={chat} chats={chats} onSaved={changed} onNew={() => talk(newChat(doc))} onOpen={(c) => void openChat(c)} onRemove={dropChat} /></div>
                 <div className="mode" hidden={mode !== "lesson"}><LessonView key={doc.id} doc={doc.id} language={language} active={mode === "lesson"} saved={session.lesson} onPractise={practisePage} /></div>
                 <div className="mode" hidden={mode !== "viva"}><Viva key={doc.id} doc={doc.id} language={language} active={mode === "viva"} practise={practise} saved={session.viva} onScored={scored} /></div>
                 <div className="mode" hidden={mode !== "quiz"}><Quiz key={doc.id} doc={doc.id} count={doc.pages} language={language} saved={session.quiz} onScored={scored} /></div>
@@ -190,7 +197,7 @@ function ScanButton({ doc, busy, onScan }: { doc: Doc; busy: boolean; onScan: ()
   return <button className="dark" onClick={onScan} disabled={busy}>{busy ? "Reading the scan. This can take a minute…" : `Read ${what}`}</button>;
 }
 
-function Drop({ busy, onFile, onLink }: { busy: string | null; onFile: (f: File) => void; onLink: (url: string) => void }) {
+function Drop({ busy, onFile, onLink, where }: { where: string; busy: string | null; onFile: (f: File) => void; onLink: (url: string) => void }) {
   const [url, setUrl] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -215,7 +222,7 @@ function Drop({ busy, onFile, onLink }: { busy: string | null; onFile: (f: File)
           <button type="submit" className="light" disabled={!!busy || !url.trim()}>{busy === "link" ? "Reading the page…" : "Add link"}</button>
         </div>
       </form>
-      <p className="private">No login needed. Your notes and chats are saved in this browser, so other people who open this site see only their own.</p>
+      <p className="private">{where}</p>
     </div>
   );
 }

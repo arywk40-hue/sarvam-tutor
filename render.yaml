@@ -10,5 +10,9 @@ services:
     envVars:
       - key: SARVAM_API_KEY
         sync: false
+      - key: GOOGLE_CLIENT_ID  # optional: with DATABASE_URL it switches on Sign in with Google
+        sync: false
+      - key: DATABASE_URL
+        sync: false
       - key: MAX_NOTES_MB
         value: "200"  # the free plan has 512 MB of memory, and the app itself needs about 160

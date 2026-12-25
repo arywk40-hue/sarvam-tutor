@@ -155,6 +155,7 @@ React + Vite ── /api ──> FastAPI
 - `backend/app/store.py` keeps everything in memory. It is gone when the server restarts.
 - `frontend/src/cards.ts` and `Revise.tsx` keep every answered question for revision. Mistakes are due at once, right answers after 1, 3, 7, 16 and 35 days. This runs in the browser and makes no Sarvam calls. Mistakes can be printed.
 - `frontend/src/memory.ts` remembers the notes in the student's browser. A refresh brings back the work, even a running mock paper. After a server restart the notes are added again and the progress is kept, and text read from a scan is not paid for twice.
+- `backend/app/accounts.py` and `frontend/src/sync.ts` add optional accounts. Google confirms who the student is, and Postgres keeps the same records as the browser. Studying never waits for them. Only the first name, the Google ID and a hash of the sign-in are stored with the notes, and a student can delete everything.
 - `frontend/src/chats.ts` saves each chat in the browser. A student can reopen a past chat with its notes or start a new one. The start and the latest part of the open chat go with each question, so "but why?" is understood.
 
 ## Sarvam products used
@@ -248,11 +249,12 @@ the live API. Everyone asks one doubt at the same moment, on an 8-core laptop:
 - Malayalam and Odia use a general voice, because Bulbul v4 Flash has no voice made for them.
 - Answers stop at 28 seconds, because the speech-to-text call accepts clips up to 30 seconds.
 - Recording needs `localhost` or an `https` address. Browsers block the microphone on plain `http` sites.
-- There are no accounts. Anyone who has a document's random ID can open it until the server restarts.
+- Signing in is optional. Anyone who has a document's random ID can open it until the server restarts, signed in or not.
+- If two devices change the progress of the same notes while one is offline, the version saved first in the account is kept. Chats and revision questions from both are joined.
 - Revision notes on long PDFs are written from an even sample of the pages, and the app says how many.
 - The browser keeps a copy of the PDF. On a shared computer, use Change notes, then Forget these notes, chats and progress.
 - After a server restart, earlier viva and quiz questions and an unfinished mock paper are lost. Chats are kept.
-- Chats stay in one browser and do not move to another device. The last 60 chats and the last 8 sets of notes are kept.
+- Without signing in, chats stay in one browser. An account holds 60 MB. The last 60 chats and the last 8 sets of notes are kept.
 
 ## AI assistance
 

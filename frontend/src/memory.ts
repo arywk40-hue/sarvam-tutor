@@ -1,8 +1,9 @@
 import { api, lost, type Doc, type Language, type Progress, type ReadPage, type Session, type Summary } from "./api";
 import { addCards, type Card, type NewCard } from "./cards";
 import { chatOf, removeChatsOf } from "./chats";
-import { erase, load, read, save, write } from "./disk";
+import { erase, eraseEverywhere, load, read, save, write } from "./disk";
 import { mergeProgress } from "./progress";
+import { fromAccount } from "./sync";
 
 /** What this browser remembers, so a refresh or a server restart does not lose the student's place.
  *  The small facts are in localStorage. The PDF is in IndexedDB, to add it again if the server forgot it.
@@ -37,7 +38,40 @@ export function takeOut(id: string): boolean {
 }
 async function clearOut(id: string) {
   write(AWAY + id, null);
-  await erase(`pdf:${id}`); await erase(`read:${id}`); await removeChatsOf(id);
+  for (const kind of ["notes", "pdf", "read"]) await eraseEverywhere(`${kind}:${id}`);
+  await removeChatsOf(id);
+}
+/** Another device forgot these notes. Their chats are deleted one by one. */
+export async function removeNotesHere(id: string) {
+  write(AWAY + id, null);
+  await erase(`pdf:${id}`); await erase(`read:${id}`);
+}
+
+/** Everything small about one set of notes, as an account keeps it. The open chat, tab and language belong to one device. */
+export interface Bundle { id: string; open: boolean; content: { name: string; url: string; language: Language; earlier: Progress[]; latest: Progress[]; cards: Card[]; summary: Summary | null } }
+export function bundles(): Bundle[] {
+  const pack = (values: unknown[], open: boolean): Bundle | null => {
+    const [k, , cards, notes] = values as [Kept | null, unknown, { doc: string; cards: Card[] } | null, { doc: string; notes: Summary } | null];
+    return k && { id: k.id, open, content: { name: k.name, url: k.url, language: k.language, earlier: k.earlier, latest: k.latest,
+      cards: cards?.doc === k.id ? cards.cards : [], summary: notes?.doc === k.id ? notes.notes : null } };
+  };
+  let away: string[] = [];
+  try { away = Object.keys(localStorage).filter((key) => key.startsWith(AWAY)); } catch { /* no storage */ }
+  return [pack(kept() ? OPEN.map((key) => read(key)) : [null], true), ...away.map((key) => pack(read<{ values: unknown[] }>(key)?.values ?? [null], false))]
+    .filter((b): b is Bundle => !!b);
+}
+export function putBundle(id: string, { cards, summary, ...facts }: Bundle["content"], at: number) {
+  const open = kept(), mine = open?.id === id, old = mine ? OPEN.map((key) => read(key)) : read<{ values: unknown[] }>(AWAY + id)?.values;
+  const k: Kept = { mode: "doubts", ...(old?.[0] as Kept | undefined), ...facts, id };
+  if (mine) k.language = open.language;
+  const values = [k, old?.[1] ?? null, cards.length ? { doc: id, cards } : null, summary && { doc: id, notes: summary }];
+  if (mine) OPEN.forEach((key, i) => write(key, values[i])); else write(AWAY + id, { at, values });
+}
+/** Both devices were used: their progress, and the questions to revise of both. */
+export function joinNotes(theirs: Bundle["content"], ours: Bundle["content"]): Bundle["content"] {
+  const cards = new Map(ours.cards.map((c) => [c.id, c]));
+  for (const c of theirs.cards) if (c.step >= (cards.get(c.id)?.step ?? 0)) cards.set(c.id, c);
+  return { ...theirs, cards: [...cards.values()].sort((a, b) => a.due - b.due), summary: theirs.summary ?? ours.summary };
 }
 async function onlyTheLatest() {
   let away: { id: string; at: number }[] = [];
@@ -80,7 +114,7 @@ export async function forget() {
 
 /** Call after something was marked, so the score outlives the server's memory. */
 export const keepProgress = (doc: string) => {
-  api.report(doc).then((latest) => { if (kept()?.id === doc) keep({ latest }); }, () => {});
+  return api.report(doc).then((latest) => { if (kept()?.id === doc) keep({ latest }); }, () => {});
 };
 
 /** Questions to revise. They carry their own answers, so they outlive the server's memory. */
@@ -104,10 +138,10 @@ let adding: Promise<boolean> | null = null;   // several requests can find out a
 async function addAgain(id: string): Promise<boolean> {
   const k = kept();
   if (k?.id !== id) return false;
-  const data = k.url ? null : await load<ArrayBuffer>(`pdf:${id}`);
+  const data = k.url ? null : await load<ArrayBuffer>(`pdf:${id}`) ?? await fromAccount<ArrayBuffer>(`pdf:${id}`);
   if (!k.url && !data?.byteLength) return false;
   let doc = await (data ? api.upload(new File([data], k.name, { type: "application/pdf" }), id) : api.link(k.url, id));
-  const pages = doc.scanned_pages ? await load<ReadPage[]>(`read:${id}`) : null;
+  const pages = doc.scanned_pages ? await load<ReadPage[]>(`read:${id}`) ?? await fromAccount<ReadPage[]>(`read:${id}`) : null;
   if (pages?.length) doc = await api.putRead(id, pages).catch(() => doc);
   keep({ earlier: mergeProgress(k.earlier, k.latest), latest: [] });
   listeners.forEach((f) => f(doc));

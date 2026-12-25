@@ -6,12 +6,13 @@ from pathlib import PurePath
 from typing import Annotated
 
 from anyio import to_thread
-from fastapi import FastAPI, Form, Request, Response, UploadFile
+from fastapi import Cookie, FastAPI, Form, Query, Request, Response, UploadFile
 from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 
+from app.accounts import DAYS, Accounts, Person
 from app.config import ROOT, Settings, load_settings
 from app.errors import AppError
 from app.formulas import plain, spoken
@@ -34,6 +35,8 @@ AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/wav"}  # what brow
 MAX_PHOTO_BYTES = 8 * 1024 * 1024  # the browser makes photos smaller first
 MAX_CACHED_CLIPS = 60
 OLD_ID = r"^[0-9a-f]{32}$"  # as new_id() makes them
+SAVED_KEY = r"^(chat|notes|pdf|read):[0-9a-zA-Z.\-]{1,64}$"  # as the browser names what it saves
+COOKIE = "sarvam_tutor_sign_in"
 SITE = ROOT / "frontend" / "dist"
 
 
@@ -105,24 +108,36 @@ class LinkIn(BaseModel):
     old_id: str | None = Field(default=None, pattern=OLD_ID)
 
 
+class SignInIn(BaseModel):
+    credential: str = Field(min_length=20, max_length=5000)
+
+
 class ChoiceIn(BaseModel):
     choice: int = Field(ge=0, le=3)
+
+
+SignIn = Annotated[str | None, Cookie(alias=COOKIE)]
+SavedKey = Annotated[str, PathParam(pattern=SAVED_KEY)]
+SavedAt = Annotated[int, Query(ge=0, le=10**14)]  # milliseconds, by the clock of the browser
 
 
 def error_response(e: AppError) -> JSONResponse:
     return JSONResponse({"error": {"code": e.code, "message": e.message}}, status_code=e.status)
 
 
-def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, accounts: Accounts | None = None) -> FastAPI:
     settings = settings or load_settings()
     sarvam = sarvam or SarvamClient(settings)
+    accounts = accounts or Accounts(settings.database_url, settings.google_client_id)
     store = Store(settings.max_notes_mb)
+    sign_ins = Limits(60, 0)  # checking a sign-in asks Google
     limits = Limits(settings.requests_per_minute, settings.requests_per_day)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         to_thread.current_default_thread_limiter().total_tokens = settings.threads
         yield
+        accounts.close()
 
     app = FastAPI(title="Sarvam Tutor", lifespan=lifespan)
 
@@ -142,6 +157,57 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None) -
     @app.get("/api/health")
     async def health() -> dict:
         return {"ok": True, "key_configured": bool(settings.api_key), "chat_model": settings.chat_model}
+
+    # --- Accounts. Signing in is a choice: everything else works without it. ---
+
+    def signed_in(token: str | None) -> Person:
+        if person := accounts.who(token):
+            return person
+        raise AppError(401, "signed_out", "You are signed out. Sign in again to save to your account.")
+
+    @app.get("/api/me")
+    def me(token: SignIn = None) -> dict:
+        person = accounts.who(token)
+        return {"client_id": accounts.client_id if accounts.on else "", "person": person and {"id": person.id, "name": person.name}}
+
+    @app.post("/api/sign-in")
+    def sign_in(body: SignInIn, request: Request, response: Response) -> dict:
+        sign_ins.spend(request.client.host if request.client else "")
+        person, token = accounts.sign_in(body.credential)
+        response.set_cookie(COOKIE, token, max_age=DAYS * 86400, httponly=True, samesite="lax", secure=request.url.scheme == "https", path="/api")
+        return {"id": person.id, "name": person.name}
+
+    @app.post("/api/sign-out", status_code=204)
+    def sign_out(response: Response, token: SignIn = None) -> None:
+        accounts.sign_out(token)
+        response.delete_cookie(COOKIE, path="/api")
+
+    @app.delete("/api/me", status_code=204)
+    def delete_me(response: Response, token: SignIn = None) -> None:
+        accounts.delete(signed_in(token))
+        response.delete_cookie(COOKIE, path="/api")
+
+    @app.get("/api/saved")
+    def saved(token: SignIn = None) -> dict:
+        return accounts.shelf(signed_in(token))
+
+    @app.get("/api/saved/{key}")
+    def take_saved(key: SavedKey, token: SignIn = None) -> Response:
+        return Response(accounts.take(signed_in(token), key), media_type="application/octet-stream", headers={"Cache-Control": "no-store"})
+
+    @app.put("/api/saved/{key}", status_code=204)
+    async def put_saved(key: SavedKey, at: SavedAt, request: Request, token: SignIn = None) -> None:
+        person = await to_thread.run_sync(signed_in, token)
+        limit, data = settings.max_pdf_mb * 1024 * 1024 if key.startswith(("pdf:", "read:")) else 2_000_000, bytearray()
+        async for part in request.stream():
+            data += part
+            if len(data) > limit:
+                raise AppError(413, "too_large", "This is too large to save in your account.")
+        await to_thread.run_sync(accounts.put, person, key, at, bytes(data))
+
+    @app.delete("/api/saved/{key}", status_code=204)
+    def delete_saved(key: SavedKey, at: SavedAt, token: SignIn = None) -> None:
+        accounts.put(signed_in(token), key, at, None)
 
     # --- Notes ---
     # `def` routes may wait for a model, so they run in threads. `async def` routes only read memory: they need no thread and

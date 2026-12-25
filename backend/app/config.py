@@ -34,6 +34,9 @@ class Settings:
     chat_per_minute: int = 55
     judge_per_minute: int = 110
     embed_per_minute: int = 110
+    # Both together switch on accounts. The client id is public; the database address holds a password.
+    google_client_id: str = ""
+    database_url: str = field(default="", repr=False)
     threads: int = 100            # requests that can wait for a model at the same time
     requests_per_minute: int = 0  # paid requests per visitor; 0 = no limit. Set both limits on a public server
     requests_per_day: int = 0     # paid requests for everyone together
@@ -49,6 +52,8 @@ def load_settings() -> Settings:
         chat_max_tokens=int(env("CHAT_MAX_TOKENS") or Settings.chat_max_tokens),
         stt_model=env("STT_MODEL") or Settings.stt_model,
         tts_model=env("TTS_MODEL") or Settings.tts_model,
+        google_client_id=env("GOOGLE_CLIENT_ID", "").strip(),
+        database_url=env("DATABASE_URL", "").strip(),
         lesson_tts_model=env("LESSON_TTS_MODEL", "").strip(),
         tts_speaker_en=env("TTS_SPEAKER_EN") or Settings.tts_speaker_en,
         tts_speaker_hi=env("TTS_SPEAKER_HI") or Settings.tts_speaker_hi,

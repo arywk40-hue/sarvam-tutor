@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, type Depth, type Doubt, type Language } from "./api";
 import { Chats } from "./PastChats";
-import { saveTurn, talkOf, type Chat } from "./chats";
+import { joinTurns, saveTurn, talkOf, type Chat } from "./chats";
 import { Listen } from "./Listen";
 import { shrink } from "./photo";
 import { Recorder } from "./Recorder";
@@ -28,6 +28,7 @@ export function Doubts({ doc, language, active, chat, chats, onSaved, onNew, onO
   const [text, setText] = useState("");
   const [depth, setDepth] = useState<Depth>("brief");
   const [turns, setTurns] = useState<Doubt[]>(saved);
+  useEffect(() => { setTurns((now) => { const all = joinTurns(chat.turns, now); return all.length === now.length ? now : all; }); }, [chat]);   // from another device
   const [waiting, setWaiting] = useState<string | null>(null);   // the question that is being answered, or that failed
   const [shown, setShown] = useState<Shown | null>(() => (wide() ? cited(saved[saved.length - 1]) : null));
   const closed = useRef(false);   // a student who closed the page does not want it back with every answer

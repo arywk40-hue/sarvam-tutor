@@ -1,5 +1,7 @@
 export type Language = "en" | "hi" | "bn" | "gu" | "kn" | "ml" | "mr" | "od" | "pa" | "ta" | "te";
 export interface Doc { id: string; name: string; pages: number; pages_with_text: number; scanned_pages: number; url: string; note: string }
+/** Someone who signed in. */
+export interface Person { id: string; name: string }
 export interface ReadPage { number: number; blocks: { text: string; bbox: number[] }[] }
 export interface Range { first: number; last: number }
 export interface Cited { page: number; quote: string; boxes: number[][] }
@@ -92,8 +94,18 @@ const send = <T>(path: string, field: string, file: Blob, name: string, signal?:
 };
 const clip = async (path: string) => (await request(path)).blob();
 
-/** Everything the server can do with one PDF. */
+const byKey = (key: string, at?: number) => `/saved/${encodeURIComponent(key)}${at === undefined ? "" : `?at=${at}`}`;
+
 export const api = {
+  me: () => call<{ client_id: string; person: Person | null }>("/me"),
+  signIn: (credential: string) => post<Person>("/sign-in", { credential }),
+  signOut: async () => { await request("/sign-out", { method: "POST" }); },
+  deleteMe: async () => { await request("/me", { method: "DELETE" }); },
+  saved: () => call<Record<string, { at: number; gone: boolean }>>("/saved"),
+  takeSaved: (key: string) => clip(byKey(key)),
+  putSaved: async (key: string, at: number, body: Blob) => { await request(byKey(key, at), { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body }); },
+  deleteSaved: async (key: string, at: number) => { await request(byKey(key, at), { method: "DELETE" }); },
+
   upload: (file: File, oldId?: string) => send<Doc>("/documents", "file", file, file.name, undefined, oldId),
   link: (url: string, oldId?: string) => post<Doc>("/documents/link", { url, old_id: oldId }),
   awake: () => call<unknown>("/health"),

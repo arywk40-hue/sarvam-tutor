@@ -7,7 +7,7 @@ The diagrams describe the code as it is now. Things that are only planned say so
 
 - Answer, ask and mark **only from the student's notes**, and show the page behind every statement.
 - Work by voice and text in 11 languages.
-- Keep a student's place after a refresh or a server restart, without accounts.
+- Keep a student's place after a refresh or a server restart, without an account. An optional account adds the same on other devices.
 - Stay up when many students ask at once, on a small server and one Sarvam account.
 
 ---
@@ -20,7 +20,7 @@ The diagrams describe the code as it is now. Things that are only planned say so
 flowchart LR
     subgraph Browser["Student's browser"]
         UI["React app<br/>doubts, lesson, viva, quiz, paper, revise"]
-        Local[("Browser storage<br/>PDF, progress, revision cards")]
+        Local[("Browser storage<br/>PDF, chats, progress, revision cards")]
         UI <--> Local
     end
     subgraph Server["One FastAPI server"]
@@ -43,6 +43,8 @@ flowchart LR
         More["Mayura translates, Document AI reads scans"]
     end
     UI -- "/api" --> API
+    API -- "only when signed in" --> Accounts[("Postgres<br/>one private shelf per student")]
+    API -- "who is this?" --> Google["Google sign-in"]
     API -- "website, paper or GitHub link" --> Web["Public web"]
     Queue --> Write & Check & Embed
     Study --> Voice & More
@@ -84,7 +86,8 @@ sequenceDiagram
 | The model cites a passage number, never a quote | The quote shown is always the page's real text | A wrong number has to be caught and corrected |
 | Our code counts the marks, not a model | The same marking always gives the same score | Marks are only covered, partly covered or missed |
 | Notes are kept in memory, not in a database | Simple and fast, and nothing is stored for long | Only one server can run, and a restart clears it |
-| The browser keeps its own copy | Survives a restart without accounts | Progress stays on one device |
+| The browser keeps its own copy | Survives a restart without an account | Progress stays on one device for guests |
+| Accounts are optional and only sync that copy | Anyone can try the app at once, and studying goes on if the database is away | Two devices that were offline can disagree about progress |
 | Calls to Sarvam wait in a queue | A crowd waits instead of getting errors | Some answers take over a minute at peak |
 
 ### Growing

@@ -1,5 +1,5 @@
 import type { Doubt } from "./api";
-import { erase, load, loadAll, save } from "./disk";
+import { erase, eraseEverywhere, load, loadAll, save } from "./disk";
 import { readable } from "./markup";
 
 /** Chats live in this browser, because there are no accounts and the server forgets. */
@@ -17,14 +17,18 @@ export async function allChats(): Promise<Chat[]> {
 }
 export async function saveChat(chat: Chat) {
   await save(key(chat.id), chat);
-  for (const old of (await allChats()).slice(MOST)) await erase(key(old.id));
+  for (const old of (await allChats()).slice(MOST)) await removeChat(old.id);
 }
 /** An answer can arrive after the student moved to another chat, so it is added to what is saved and not to what is shown. */
 export async function saveTurn(chat: Chat, turn: Doubt) {
   const now = await chatOf(chat.id) ?? chat;
   await saveChat({ ...now, turns: [...now.turns, turn], updated: Date.now() });
 }
-export const removeChat = (id: string) => erase(key(id));
+export const removeChat = (id: string) => eraseEverywhere(key(id));
+export const removeHere = (id: string) => erase(key(id));   // it was deleted on another device
+
+/** The same chat from two devices: their turns, then the ones that only this device has. */
+export const joinTurns = (theirs: Doubt[], ours: Doubt[]) => [...theirs, ...ours.filter((t) => !theirs.some((x) => x.id === t.id))];
 export const removeChatsOf = async (doc: string) => { for (const c of await allChats()) if (c.doc === doc) await removeChat(c.id); };
 
 /** What a chat is called in the list: its first question. */
