@@ -240,12 +240,6 @@ the live API. Everyone asks one doubt at the same moment, on an 8-core laptop:
 - The browser keeps a copy of the PDF. On a shared computer, use Change notes, then Forget these notes and my progress.
 - After a server restart, earlier questions, answers and an unfinished mock paper are lost, and scanned pages must be read again.
 
-## Earlier work
-
-This project reuses parts of our earlier [Course Companion](https://github.com/arywk40-hue/Multimodal-2026): PDF text
-extraction, the search design, the brief and detailed modes, the cited-page viewer, the voice recorder, the rules for
-writing quiz questions and its test questions. [REUSED.md](REUSED.md) lists each file and what changed.
-
 ## AI assistance
 
 Claude Code (Claude Opus 5.6) helped plan, write and test the code. The team reviews and commits it.
