@@ -36,7 +36,7 @@ Built for the Sarvam Year-End Hackathon 2026, track **Learn a New Skill**. This 
 Sarvam's APIs. It is not an official Sarvam product.
 
 - **Live link:** <https://sarvam-tutor.onrender.com> (after an update or a restart, the first visit can take about a minute)
-- **Demo video:** _to be added_
+- **Demo video:** [a three-minute walkthrough](https://drive.google.com/file/d/1WwcD_t87d2PCAdtaFamtG_JtMsX-pS1h/view)
 
 ## Status
 
