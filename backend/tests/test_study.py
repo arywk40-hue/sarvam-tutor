@@ -84,6 +84,21 @@ def test_follow_up_targets_the_missed_point_and_is_new():
     assert "- The loss can diverge" in sarvam.calls[1][1]["content"]
 
 
+def test_follow_up_asks_only_for_what_was_left_out():
+    first = {**GOOD, "points": [{**GOOD["points"][0], "passage": 1}, GOOD["points"][1]]}
+    stop = {**first, "question": "What can the loss do when each step is too long?"}
+    away = {**GOOD, "question": "Which number sets the size of a step?", "points": first["points"][:1]}
+    sarvam = FakeSarvam(first, first, away, stop, pick=lambda t: "missed" if "Point: The loss can" in t else "covered")
+    c, _, q = answered(sarvam)
+    c.post(f"{q}/grade")
+    f = c.post(f"{q}/follow-up").json()
+    said = [call[-1]["content"] for call in sarvam.calls[2:]]
+    assert "another passage" not in said[0] and all("The loss can diverge" in t for t in said)
+    assert f["question"] == stop["question"]
+    points = c.get(f"{q.rsplit('/', 1)[0]}/{f['id']}/source").json()["points"]
+    assert [p["point"] for p in points] == [GOOD["points"][1]["point"]]
+
+
 def test_practise_one_page():
     c, url, _ = start(FakeSarvam(), make_pdf(PAGE_1, PAGE_1, PAGE_1))
     assert c.post(f"{url}/questions", json={"pages": [3]}).json()["page"] == 3

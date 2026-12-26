@@ -70,6 +70,12 @@ SCHEMA = {
     },
 }
 
+
+def _schema(least: int) -> dict:
+    points = {**SCHEMA["properties"]["points"], "minItems": least}
+    return {**SCHEMA, "properties": {**SCHEMA["properties"], "points": points}}
+
+
 SYSTEM = """You are a friendly oral examiner. You write one question for a student from one page of their lecture notes.
 
 Rules:
@@ -96,30 +102,43 @@ def _answering(sarvam: Sarvam, question: str, points: list[ExpectedPoint]) -> li
     return [p for i, p in enumerate(points) if answers[str(i)] >= ANSWERS]
 
 
-def ask_page(sarvam: Sarvam, page: Page, language: Language, asked: list[str], focus: str = "") -> Question | None:
+def ask_page(sarvam: Sarvam, page: Page, language: Language, asked: list[str], focus: str = "",
+             missed: list[Point] | None = None) -> Question | None:
+    """`missed` holds the points that a follow-up has to come back to."""
+    need = 1 if missed else 2   # often only one point was left out, and one is then a complete answer
+    few = f"Give {need} to 4 points."
     cited, text = number([page], MAX_PAGE_CHARS)
     user = f"<page>\n{text}\n</page>"
     if asked:
         user += "\n\nAlready asked, so ask something different:\n" + "\n".join(f"- {q}" for q in asked[-8:])
     user += f"{focus}\n\n{write_in(language)}"  # the language rule goes last, or points often come back in English
 
+    left_out = "; ".join(p.point for p in missed or [])
+
     def accept(d: Draft) -> Question:
-        if len(d.points) < 2:
-            raise Rejected("Give 2 to 4 points.")
+        if len(d.points) < need:
+            raise Rejected(few)
+        if missed:   # what the student already explained is not asked for again
+            d.points = [p for p in d.points if p.passage in cited and any(cited[p.passage].text == m.quote for m in missed)]
+            if not d.points:
+                raise Rejected(f"This does not ask about what the student left out. Ask about this: {left_out}")
         check_text([d.topic, d.question, *(p.point for p in d.points)])
-        check_new(d.question, asked)
+        try:
+            check_new(d.question, asked)
+        except Rejected as e:   # the usual advice is to ask about another passage, which would leave the missed point
+            raise Rejected(f"This is the first question again. Ask only about this, in a short new question: {left_out}") if missed else e
         check_subject(d.question)
         check_numbers([p.passage for p in d.points], cited)
         sayable = [p for p in d.points if not mentions_source(p.point)]  # nobody answers "as the figure caption shows"
-        if len(sayable) < 2:
+        if len(sayable) < need:
             raise Rejected("State each point as a fact about the subject. Do not mention a figure, the page or the notes.")
         ok = supported(sarvam, [(p.point, cited[p.passage]) for p in sayable])
         kept = [p for p, good in zip(sayable, ok, strict=True) if good]
-        if len(kept) < 2:
+        if len(kept) < need:
             raise Rejected("The cited passages do not state these points: "
                            + "; ".join(p.point for p, good in zip(sayable, ok, strict=True) if not good))
         stated, kept = kept, _answering(sarvam, d.question, kept)
-        if len(kept) < 2:
+        if len(kept) < need:
             raise Rejected("These points are true but do not answer the question: " + "; ".join(p.point for p in stated if p not in kept)
                            + " Keep the points and write a question that all of them answer.")
         question, *said = in_language(sarvam, [d.question, *(p.point for p in kept)], language)
@@ -127,7 +146,7 @@ def ask_page(sarvam: Sarvam, page: Page, language: Language, asked: list[str], f
                         points=[Point(point=text, **source(cited[p.passage]).model_dump())
                                 for text, p in zip(said, kept, strict=True)],
                         follow_up=bool(focus), written=d.question.strip())
-    return write(sarvam, SYSTEM, user, "viva_question", SCHEMA, Draft, accept)
+    return write(sarvam, SYSTEM, user, "viva_question", _schema(need), Draft, accept)
 
 
 def _is_list(page: Page) -> bool:
@@ -161,13 +180,17 @@ def write_question(sarvam: Sarvam, pages: list[Page], language: Language, previo
 
 def write_follow_up(sarvam: Sarvam, pages: list[Page], first: Question, grade: Grade, previous: list[Question]) -> Question:
     """One more question on the same page, aimed at what the answer left out."""
-    weak = [p.point for p in grade.points if p.status != "covered"]
+    weak = [p for p in grade.points if p.status != "covered"]
     focus = ("\n\nThis is a follow-up. The student did not explain these points, so ask about one of them from a "
-             "simpler angle. Do not ask the first question again in other words:\n" + "\n".join(f"- {p}" for p in weak) if weak else
+             "simpler angle. Do not ask the first question again in other words, and do not ask about what the student already explained. "
+             "One or two points are enough here:\n" + "\n".join(f"- {p.point}" for p in weak) if weak else
              "\n\nThis is a follow-up. The student answered well, so go one step deeper into the same idea. "
              "Its answer must be a different fact from the page, not the answer to the first question.")
     page = next(p for p in pages if p.number == first.page)
-    found = ask_page(sarvam, page, first.language, [q.written for q in previous], focus)
+    asked = [q.written for q in previous]
+    found = ask_page(sarvam, page, first.language, asked, focus, weak)
+    if found is None and weak:   # better a looser question than none
+        found = ask_page(sarvam, page, first.language, asked, focus)
     if found is None:
         raise AppError(502, "no_question", "A follow-up could not be written this time. Try again.")
     return found
