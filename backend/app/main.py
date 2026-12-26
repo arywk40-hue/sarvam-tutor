@@ -47,6 +47,16 @@ COOKIE = "sarvam_tutor_sign_in"
 SITE = ROOT / "frontend" / "dist"
 
 
+class Site(StaticFiles):
+    """Without these headers a browser guesses how long to keep the page, and shows last week's version after an update."""
+
+    def file_response(self, full_path, *args, **kwargs) -> Response:
+        reply = super().file_response(full_path, *args, **kwargs)
+        named_by_content = PurePath(full_path).parent.name == "assets"  # a changed file gets a new name
+        reply.headers["Cache-Control"] = "public, max-age=31536000, immutable" if named_by_content else "no-cache"
+        return reply
+
+
 class LanguageIn(BaseModel):
     language: Language = "en"
 
@@ -639,7 +649,7 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
     app.router.routes.extend(agent_routes)  # /mcp
 
     if SITE.is_dir():  # one server for the API and the built frontend
-        app.mount("/", StaticFiles(directory=SITE, html=True))
+        app.mount("/", Site(directory=SITE, html=True))
     return app
 
 
