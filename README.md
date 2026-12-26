@@ -3,7 +3,7 @@
 **An examiner for your own notes.** It asks you a question out loud. You answer out loud, in Hindi, English or a mix. Then your own page
 is marked: green for what you said, red for what you left out.
 
-![A Hinglish answer about cross-validation, beside page 9 of the notes. The sentence that was said is green, the one that was left out is red.](docs/viva.jpg)
+![A Hinglish answer about linear regression, beside page 2 of the notes. In one paragraph, the sentence that was said is green and the one that was left out is red.](docs/viva.jpg)
 
 - **Live link:** <https://sarvam-tutor.onrender.com> (after an update or a restart, the first visit can take about a minute)
 - **Demo video:** [a three-minute walkthrough](https://drive.google.com/file/d/1WwcD_t87d2PCAdtaFamtG_JtMsX-pS1h/view)
@@ -29,7 +29,7 @@ and has the time. Many also think in one language and are examined in another.
 - **It shows the proof on your page.** Each point belongs to one sentence of your notes, and that sentence is what gets marked. The quote is copied
   from the PDF by code, never written by a model.
 - **It admits doubt.** If Prism has no clear favourite, the point is shown as "Couldn't judge" and is left out of the score.
-- **It takes the answer the way students talk.** "Har fold ek baar validation set banta hai" counts as much as the textbook sentence.
+- **It takes the answer the way students talk.** "One feature ke saath ye ek straight line hai" counts as much as the textbook sentence.
 
 On 40 written answers with known marks, 94 of 96 points were marked as they should be and 2 were left out of the score. How we tested it, and what the
 test does not show, is under [Results](#results).
