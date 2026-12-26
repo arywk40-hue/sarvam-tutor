@@ -169,7 +169,8 @@ def check_new(question: str, asked: list[str]) -> None:
 
 
 MENTIONS = re.compile(r"\b(according to|in|by|from) (the|these|your) (passages?|page|notes)\b|\bthe (passages?|notes) (state|say|explain|mention)"
-                      r"|\b(shown|seen|given|described|illustrated) (in|by|on) (the|this) (figure|diagram|graph|chart|table|image|caption)|\bfigure (caption|\d)", re.IGNORECASE)
+                      r"|\b(shown|seen|given|described|illustrated) (in|by|on) (the|this) (figure|diagram|graph|chart|table|image|caption)|\bfigure (caption|\d)"
+                      r"|\b(in|from|by|of) (the|this|that) (worked |given |above )?example\b|\bworked example", re.IGNORECASE)
 
 
 def mentions_source(text: str) -> bool:
@@ -178,7 +179,7 @@ def mentions_source(text: str) -> bool:
 
 def check_subject(text: str) -> None:
     if mentions_source(text):
-        raise Rejected("Do not mention the passage, the page, a figure or the notes. Ask about the subject itself.")
+        raise Rejected("Do not mention the passage, the page, a figure, an example or the notes. Ask about the subject itself.")
 
 
 def check_numbers(numbers: list[int], cited: dict[int, Passage]) -> None:

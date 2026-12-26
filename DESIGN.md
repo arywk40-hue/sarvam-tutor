@@ -265,7 +265,7 @@ Paths that start with a slash alone, such as `/scan`, come after `/api/documents
 | `GET /session`, `DELETE` | Bring back the student's work, or forget the notes |
 | `POST /doubts` | Answer a doubt |
 | `POST /read-photo` | Read a photographed question, for the student to check |
-| `POST /questions`, then `/answer`, `/grade`, `/follow-up` | One viva question from start to follow-up |
+| `POST /questions`, then `/answer` (speech) or `/typed`, `/grade`, `/follow-up` | One viva question from start to follow-up |
 | `POST /quiz`, then `/quiz/{q}/answer` | Write a quiz, answer one question |
 | `POST /papers`, then `/start`, `/hand-in`, `/again` | A mock paper |
 | `POST /lessons`, `POST /summaries` | A video lesson, one-page revision notes |

@@ -88,7 +88,7 @@ def write_mcq(sarvam: Sarvam, page: Page, language: Language, asked: list[str], 
         question, explanation, *translated = in_language(sarvam, [d.question, d.explanation, *extra], language)
         if len({o.casefold() for o in translated}) == 4:  # two options must never become the same
             options = translated
-        return Mcq(topic=d.topic.strip(), question=question, options=options, answer=answer, explanation=explanation,
+        return Mcq(topic=d.topic.strip()[:1].upper() + d.topic.strip()[1:], question=question, options=options, answer=answer, explanation=explanation,
                    language=language, written=d.question.strip(), **source(cited[d.passage]).model_dump())
     user = f"<page>\n{text}\n</page>"
     if asked:

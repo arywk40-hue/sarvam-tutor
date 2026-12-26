@@ -75,6 +75,7 @@ Rules:
 - Use only the page. Do not add facts that are not on it.
 - Ask one thing that a student can answer aloud in under 25 seconds. Prefer "why" and "how" over definitions.
 - The question must make sense when heard, without seeing the page. Never write "on this page" or "in the figure".
+- Ask about the idea, not about the numbers of a worked example.
 - Give 2 to 4 short points that a complete answer to this question contains, each a different idea.
   Do not add a point that the question does not ask for. The page is split
   into numbered passages. For each point, passage is the number of the one passage that states it.
@@ -120,7 +121,7 @@ def ask_page(sarvam: Sarvam, page: Page, language: Language, asked: list[str], f
         if len(kept) < 2:
             raise Rejected("Some points are true but do not answer the question. Every point must be a part of its answer.")
         question, *said = in_language(sarvam, [d.question, *(p.point for p in kept)], language)
-        return Question(page=page.number, language=language, topic=d.topic.strip(), question=question,
+        return Question(page=page.number, language=language, topic=d.topic.strip()[:1].upper() + d.topic.strip()[1:], question=question,
                         points=[Point(point=text, **source(cited[p.passage]).model_dump())
                                 for text, p in zip(said, kept, strict=True)],
                         follow_up=bool(focus), written=d.question.strip())
@@ -144,7 +145,8 @@ def usable_pages(pages: list[Page], used: list[int], rng: random.Random) -> list
 def write_question(sarvam: Sarvam, pages: list[Page], language: Language, previous: list[Question],
                    rng: random.Random | None = None) -> Question:
     """Pick a page that has not been asked about yet, then write a question whose points cite its sentences."""
-    for page in usable_pages(pages, [q.page for q in previous], rng or random.Random())[:PAGES_TO_TRY]:
+    usable = usable_pages(pages, [q.page for q in previous], rng or random.Random())
+    for page in (usable * 2 if len(usable) == 1 else usable)[:PAGES_TO_TRY]:  # a page to practise has no other to fall back on
         found = ask_page(sarvam, page, language, [q.written for q in previous])
         if found:
             return found

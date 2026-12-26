@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Answer, type Grade, type Language, type Question, type Session, type Source, type Status } from "./api";
 import { fromViva } from "./cards";
 import { Listen } from "./Listen";
 import { toRevise } from "./memory";
 import { Recorder } from "./Recorder";
+import { mains, result, ROUND, rounds } from "./round";
 import { PageView, STATUS, useTask } from "./shared";
+import { TypeAnswer } from "./TypeAnswer";
 import { Words } from "./Words";
 
 interface Asked { q: Question; source: Source | null; answer: Answer | null; grade: Grade | null; followed: boolean }
@@ -15,6 +17,7 @@ export function Viva({ doc, language, active, practise, saved, onScored }: {
 }) {
   const [asked, setAsked] = useState<Asked[]>(() => saved.map((a) => ({ ...a, source: null })));
   const [at, setAt] = useState(Math.max(0, saved.length - 1));
+  const [ended, setEnded] = useState(false);   // showing the result of the viva that the open question belongs to
   const { busy, error, run } = useTask<"ask" | "follow" | "grade" | "source">();
   const current = asked[at];
   const id = current?.q.id;
@@ -22,7 +25,7 @@ export function Viva({ doc, language, active, practise, saved, onScored }: {
   const change = (qid: string, part: Partial<Asked>) => setAsked((all) => all.map((a) => (a.q.id === qid ? { ...a, ...part } : a)));
   function add(q: Question) {
     setAsked((all) => [...all, { q, source: null, answer: null, grade: null, followed: false }]);
-    setAt(asked.length);
+    setAt(asked.length); setEnded(false);
   }
   const ask = (page?: number) => run("ask", async () => add(await api.ask(doc, language, page)));
   const grade = (qid: string) => run("grade", async () => {
@@ -45,12 +48,20 @@ export function Viva({ doc, language, active, practise, saved, onScored }: {
     return (
       <div className="panel ready">
         <h1>Ready for your viva?</h1>
-        <p className="lede">I ask, you answer aloud. Then I check your answer against the page it came from.</p>
-        <button className="dark" onClick={() => void ask()} disabled={!!busy}>{busy ? "Reading your notes…" : "Ask me a question"}</button>
+        <p className="lede">Three questions from your notes. Answer aloud or type, in any language. I check each answer against its page, then show what to practise.</p>
+        <button className="dark" onClick={() => void ask()} disabled={!!busy}>{busy ? "Reading your notes…" : "Start the viva"}</button>
         {problem}
       </div>
     );
   }
+  const all = rounds(asked);
+  const round = all.find((r) => r.includes(current)) ?? [];
+  const last = round === all[all.length - 1];
+  if (ended) {
+    return <Ending of={round} busy={!!busy} problem={problem} onPractise={(page) => void ask(page)} onAgain={() => void ask()} onBack={() => setEnded(false)} />;
+  }
+  const full = mains(round) === ROUND;
+  const number = mains(round.slice(0, round.indexOf(current) + 1));
   const points = current.grade?.points ?? current.source?.points;
   return (
     <>
@@ -63,12 +74,12 @@ export function Viva({ doc, language, active, practise, saved, onScored }: {
       </nav>
       <div className={points ? "panel work open" : "panel work"}>
         <div className="column ask" key={id}>
-          <p className="cite">{current.q.follow_up ? "Follow-up, page" : "From page"} {current.q.page} of your notes</p>
+          <p className="cite">{current.q.follow_up ? "Follow-up" : `Question ${number} of ${ROUND}`}, from page {current.q.page} of your notes</p>
           <h1 lang={current.q.language} className="question"><Words of={current.q.question} /></h1>
           <Listen label="Hear the question" load={() => api.questionSpeech(doc, id)} />
           {current.answer && (
             <figure className="said">
-              <figcaption>You said</figcaption>
+              <figcaption>Your answer</figcaption>
               <blockquote lang={current.answer.language ?? "und"}>{current.answer.transcript}</blockquote>
             </figure>
           )}
@@ -82,6 +93,7 @@ export function Viva({ doc, language, active, practise, saved, onScored }: {
           {active && <Recorder label={current.answer ? "Answer again" : "Answer aloud"} quiet={!!current.grade}
                                send={(audio, signal) => api.answer(doc, id, audio, signal)}
                                onAnswer={(answer) => { change(id, { answer, grade: null }); void grade(id); }} />}
+          {active && !busy && <TypeAnswer key={`${id}${current.answer?.transcript}`} send={async (text) => { change(id, { answer: await api.typed(doc, id, text), grade: null }); }} onAnswer={() => void grade(id)} />}
           {busy === "grade" && <p role="status" className="cite">Checking your answer against page {current.q.page}…</p>}
           {current.answer && !current.grade && !busy && <button className="light" onClick={() => void grade(id)}>Check this answer</button>}
           {problem}
@@ -106,8 +118,53 @@ export function Viva({ doc, language, active, practise, saved, onScored }: {
         {current.grade && !current.q.follow_up && !current.followed && (
           <button className="dark" onClick={() => void followUp()} disabled={!!busy}>{busy === "follow" ? "Thinking of one…" : "Ask me a follow-up"}</button>
         )}
-        <button className="light" onClick={() => void ask()} disabled={!!busy}>{busy === "ask" ? "Finding another…" : "New question"}</button>
+        {full || !last
+          ? <button className={current.grade && (current.q.follow_up || current.followed) ? "dark" : "light"} onClick={() => setEnded(true)} disabled={!!busy}>See my result</button>
+          : <button className="light" onClick={() => void ask()} disabled={!!busy}>{busy === "ask" ? "Finding another…" : "Next question"}</button>}
       </div>
     </>
+  );
+}
+
+/** The end of one viva: the score, what was left out, and what to practise. */
+function Ending({ of, busy, problem, onPractise, onAgain, onBack }: {
+  of: Asked[]; busy: boolean; problem: ReactNode; onPractise: (page: number) => void; onAgain: () => void; onBack: () => void;
+}) {
+  const r = result(of);
+  const open = r.rows.filter((x) => !x.answered).length;
+  const top = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { top.current?.focus({ preventScroll: true }); top.current?.scrollIntoView({ block: "center" }); }, []);
+  return (
+    <div className="panel work">
+      <div className="column">
+        <h1 ref={top} tabIndex={-1}>{r.score === null ? "No answers to mark yet" : r.score === 0 ? "Not there yet" : `You explained ${Math.round(r.score * 100)}% of it`}</h1>
+        <p className="lede">{r.score === null ? "Go back and answer at least one question to get a result."
+          : r.missed.length ? "Say these points next time, and you have a complete answer."
+          : "Every point was there."}{r.score !== null && open > 0 && ` ${open === 1 ? "One question was" : `${open} questions were`} not answered and does not count.`}</p>
+        {r.missed.length > 0 && (
+          <ul className="leftout" lang={of[0].q.language}>
+            {r.missed.map((m, i) => <li key={i}><Words of={m.point} /> <span className="cite" lang="en">Page {m.page}</span></li>)}
+          </ul>
+        )}
+        <ul className="rows">
+          {r.rows.map((x) => {
+            const pct = x.score === null ? null : Math.round(x.score * 100);
+            return (
+              <li key={x.id}>
+                <div><strong>{x.topic}</strong><span className="cite">Page {x.page}</span></div>
+                <div className="bar" aria-hidden="true"><span style={{ width: `${pct ?? 0}%` }} /></div>
+                <span className="pct">{pct === null ? "–" : `${pct}%`}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="actions">
+          {r.weakest !== null && <button className="dark" disabled={busy} onClick={() => onPractise(r.weakest!)}>{busy ? "Writing a question…" : `Practise page ${r.weakest}`}</button>}
+          <button className={r.weakest === null && r.score !== null ? "dark" : "light"} disabled={busy} onClick={onAgain}>Another three questions</button>
+          <button className="quiet" onClick={onBack} disabled={busy}>Back to my answers</button>
+        </div>
+        {problem}
+      </div>
+    </div>
   );
 }

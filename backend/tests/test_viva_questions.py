@@ -207,3 +207,38 @@ def test_a_point_about_a_figure_caption_is_left_out():
     assert [p.point for p in q.points] == [p["point"] for p in GOOD["points"]]
     s = FakeSarvam({**GOOD, "points": [GOOD["points"][0], caption]}, GOOD)  # one point is not enough, so it tries again
     assert len(write_question(s, extract_pages(make_pdf(PAGE_1), 10), "en", []).points) == 2 and len(s.calls) == 2
+
+
+# --- typed answers ---
+
+def test_a_typed_answer_is_marked_like_a_spoken_one():
+    c = client()
+    doc = f"/api/documents/{upload(c, make_pdf(PAGE_1)).json()['id']}"
+    q = f"{doc}/questions/{c.post(f'{doc}/questions', json={}).json()['id']}"
+    assert c.post(f"{q}/grade").status_code == 409  # nothing answered yet
+    assert c.post(f"{q}/typed", json={"text": "  loss badh jaata hai  "}).json() == {"transcript": "loss badh jaata hai", "language": None}
+    first = c.post(f"{q}/grade").json()
+    assert first["score"] is not None and len(first["points"]) == 2
+    assert c.get(f"{doc}/session").json()["viva"][0]["answer"]["transcript"] == "loss badh jaata hai"
+    c.post(f"{q}/typed", json={"text": "a second try"})
+    assert c.get(f"{doc}/session").json()["viva"][0]["grade"] is None  # the old marks belong to the old answer
+
+
+@pytest.mark.parametrize("text", ["", "   ", "x" * 2001])
+def test_a_typed_answer_needs_some_text_but_not_too_much(text):
+    c = client()
+    doc = f"/api/documents/{upload(c, make_pdf(PAGE_1)).json()['id']}"
+    q = f"{doc}/questions/{c.post(f'{doc}/questions', json={}).json()['id']}"
+    assert c.post(f"{q}/typed", json={"text": text}).status_code == 422
+
+
+def test_a_question_about_the_worked_example_is_written_again():
+    """Seen live: "Why is the unnormalized score calculated as 0.04 in the worked example?" Nobody can answer that by ear."""
+    chat = FakeSarvam(bad(question="Why is the step 2 in the worked example?"), bad(topic="learning rate"))
+    q = write_question(chat, pages(), "en", [])
+    assert "example" not in q.question and len(chat.calls) == 2 and q.topic == "Learning rate"
+
+
+def test_practising_one_page_gets_a_second_chance():
+    chat = FakeSarvam(*[bad(points=GOOD["points"][:1])] * 3, GOOD)
+    assert write_question(chat, pages()[1:], "en", []).page == 2 and len(chat.calls) == 4

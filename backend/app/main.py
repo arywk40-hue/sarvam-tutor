@@ -55,6 +55,10 @@ class AskIn(LanguageIn):
     page: int | None = None  # practise one page again, from the progress report
 
 
+class TypedIn(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
 class Said(BaseModel):
     """One question of a chat and the answer it got."""
     question: Annotated[str, Field(min_length=1, max_length=1000)]
@@ -593,6 +597,12 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
         t = turn(store.get(doc_id).viva, question_id)
         t.answer, t.grade = hear(audio), None
         return {"transcript": t.answer.text, "language": t.answer.language}
+
+    @app.post("/api/documents/{doc_id}/questions/{question_id}/typed")
+    async def typed_answer(doc_id: str, question_id: str, body: TypedIn) -> dict:
+        t = turn(store.get(doc_id).viva, question_id)
+        t.answer, t.grade = Transcript(body.text, None), None
+        return {"transcript": body.text, "language": None}
 
     @app.post("/api/documents/{doc_id}/questions/{question_id}/grade")
     def grade(doc_id: str, question_id: str) -> dict:

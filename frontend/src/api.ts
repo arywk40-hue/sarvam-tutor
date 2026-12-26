@@ -133,6 +133,7 @@ export const api = {
   ask: (doc: string, language: Language, page?: number) => post<Question>(`/documents/${doc}/questions`, { language, page }),
   questionSpeech: (doc: string, id: string) => clip(`/documents/${doc}/questions/${id}/speech`),
   answer: (doc: string, id: string, audio: Blob, signal: AbortSignal) => send<Answer>(`/documents/${doc}/questions/${id}/answer`, "audio", audio, "answer", signal),
+  typed: (doc: string, id: string, text: string) => post<Answer>(`/documents/${doc}/questions/${id}/typed`, { text }),
   grade: (doc: string, id: string) => post<Grade>(`/documents/${doc}/questions/${id}/grade`),
   feedbackSpeech: (doc: string, id: string) => clip(`/documents/${doc}/questions/${id}/feedback/speech`),
   followUp: (doc: string, id: string) => post<Question>(`/documents/${doc}/questions/${id}/follow-up`),

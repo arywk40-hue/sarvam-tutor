@@ -21,8 +21,8 @@ const cited = (d: Doubt | undefined): Shown | null => {
   return s ? { page: s.page!, boxes: s.boxes } : null;
 };
 
-export function Doubts({ doc, calls, language, active, chat, chats, onSaved, onNew, onOpen, onRemove }: {
-  doc: string; calls: boolean; language: Language; active: boolean; chat: Chat; chats: Chat[]; onSaved: () => void; onNew: () => void; onOpen: (c: Chat) => void; onRemove: (c: Chat) => void;
+export function Doubts({ doc, calls, language, active, chat, chats, onSaved, onNew, onOpen, onRemove, onViva }: {
+  onViva: () => void; doc: string; calls: boolean; language: Language; active: boolean; chat: Chat; chats: Chat[]; onSaved: () => void; onNew: () => void; onOpen: (c: Chat) => void; onRemove: (c: Chat) => void;
 }) {
   const saved = chat.turns;
   const [listed, setListed] = useState(false);
@@ -90,6 +90,10 @@ export function Doubts({ doc, calls, language, active, chat, chats, onSaved, onN
               <h1>What's confusing you?</h1>
               <p>Ask in your own words. I'll explain it from your notes and show you the page.</p>
               <div className="starters">{STARTERS.map((s) => <button key={s} onClick={() => ask(s)}>{s}</button>)}</div>
+              <div className="face">
+                <p><strong>Exam or viva coming up?</strong> Answer three questions from these notes and see what you would leave out.</p>
+                <button className="dark" onClick={onViva}>Face a viva</button>
+              </div>
             </div>
           )}
           {turns.map((t, i) => (

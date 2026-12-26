@@ -176,7 +176,7 @@ textarea::placeholder { color: var(--soft); }
 .hello { display: grid; align-content: center; justify-items: center; gap: 1rem; min-height: 100%; text-align: center; }
 .hello h1 { font-size: clamp(1.9rem, 4vw, 2.7rem); line-height: 1.16; }
 .hello p { max-width: 28rem; color: var(--soft); font-size: 1.08rem; text-wrap: balance; }
-.starters { display: flex; flex-wrap: wrap; justify-content: center; gap: .55rem; margin-top: .75rem; max-width: 40rem; }
+.starters { display: flex; flex-wrap: wrap; justify-content: center; gap: .55rem; margin-top: .75rem; max-width: 44rem; }
 .starters.after { justify-content: flex-start; margin-top: .25rem; }
 .starters button { min-height: 2.6rem; padding: .45rem 1.05rem; border: 0; border-radius: 99px; background: #fff; box-shadow: inset 0 0 0 1px #10382d2b; color: #1c4a3c; font-size: .98rem; }
 .starters button:hover { background: #e8f7f0; }
@@ -265,6 +265,13 @@ select { appearance: none; min-height: 2.75rem; padding: .4rem 2.4rem .4rem 1.1r
 .options .wrong { background: #ffe5dc; box-shadow: inset 0 0 0 2px #c2410c; }
 .mark-word { display: block; font-size: .92rem; font-weight: 575; }
 
+.typed { display: grid; justify-items: start; gap: .75rem; width: 100%; max-width: 44rem; }
+.leftout { display: grid; gap: .8rem; width: 100%; max-width: 46rem; padding: 0; list-style: none; }
+.leftout li { padding: .9rem 1.2rem; border-radius: 1rem; background: #e8f7f0; line-height: 1.55; }
+.leftout .cite { white-space: nowrap; }
+.face { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1.5rem; max-width: 42rem; margin-top: .75rem; padding: 1rem 1.4rem; border-radius: 1.2rem; background: #e8f7f0; text-align: left; }
+.face p { flex: 1 1 18rem; max-width: none; margin: 0; font-size: 1rem; text-wrap: pretty; }
+.face strong { color: var(--ink); font-weight: 600; }
 .rows { display: grid; width: 100%; padding: 0; list-style: none; }
 .rows li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(6rem, 1fr) 3.2rem auto; align-items: center; gap: .5rem 1.25rem; padding: 1rem 0; border-top: 1px solid var(--line); }
 .rows .cite { display: block; }

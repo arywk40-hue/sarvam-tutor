@@ -12,7 +12,7 @@ import { ProgressView } from "./ProgressView";
 import { Quiz } from "./Quiz";
 import { Revise } from "./Revise";
 import { RevisionNotes } from "./RevisionNotes";
-import { Languages, useTask } from "./shared";
+import { Languages, readyPages, useTask } from "./shared";
 import { Viva } from "./Viva";
 
 const MODES = { doubts: "Ask a doubt", lesson: "Video lesson", viva: "Viva Mode", quiz: "Quiz", paper: "Mock paper", revise: "Revise", progress: "Progress" };
@@ -53,6 +53,8 @@ export function App() {
   const changed = () => { listChats(); account.syncSoon(); };
   const picking = !opening && !problem && (!doc || changing);
   const ready = !!doc && !!session && !picking && !opening && !problem && doc.pages_with_text > 0;
+
+  useEffect(() => { if (ready) readyPages(); }, [ready]);
 
   function open(s: Session, m: Mode) {
     setSession(s); setDoc(s.doc); setMode(s.paper?.started && !s.paper.result ? "paper" : m);
@@ -119,7 +121,7 @@ export function App() {
         {!ready && (
           <div className="hero">
             <h1>{opening || problem ? "Welcome back" : doc && !picking ? "These notes are scanned" : "Learn from your notes, out loud"}</h1>
-            <p className="lede">{opening || problem ? "Your notes and progress are saved." : doc && !picking ? "I need to read the pages before we can start." : "Add a PDF, a website, a research paper or a GitHub repo. Ask doubts, watch a lesson, face a viva and take quizzes in 11 Indian languages, and see the page behind every answer."}</p>
+            <p className="lede">{opening || problem ? "Your notes and progress are saved." : doc && !picking ? "I need to read the pages before we can start." : "Add a PDF, a website, a research paper or a GitHub repo. Face a viva from them, aloud or typed, in 11 Indian languages, and see what you left out and the page it is on."}</p>
           </div>
         )}
         {error && <p role="alert" className="error">{error}</p>}
@@ -173,7 +175,7 @@ export function App() {
                 {news && <p className="next" role="status">{news} <button className="quiet" onClick={() => setNews("")}>OK</button></p>}
                 {doc.note && <p className="next">{doc.note}</p>}
                 {/* Modes stay mounted, so switching between them keeps the conversation. */}
-                <div className="mode" hidden={mode !== "doubts"}><Doubts key={chat.id} calls={account.calls} doc={doc.id} language={language} active={mode === "doubts"} chat={chat} chats={chats} onSaved={changed} onNew={() => talk(newChat(doc))} onOpen={(c) => void openChat(c)} onRemove={dropChat} /></div>
+                <div className="mode" hidden={mode !== "doubts"}><Doubts key={chat.id} calls={account.calls} doc={doc.id} language={language} active={mode === "doubts"} chat={chat} chats={chats} onSaved={changed} onViva={() => go("viva")} onNew={() => talk(newChat(doc))} onOpen={(c) => void openChat(c)} onRemove={dropChat} /></div>
                 <div className="mode" hidden={mode !== "lesson"}><LessonView key={doc.id} doc={doc.id} language={language} active={mode === "lesson"} saved={session.lesson} onPractise={practisePage} /></div>
                 <div className="mode" hidden={mode !== "viva"}><Viva key={doc.id} doc={doc.id} language={language} active={mode === "viva"} practise={practise} saved={session.viva} onScored={scored} /></div>
                 <div className="mode" hidden={mode !== "quiz"}><Quiz key={doc.id} doc={doc.id} count={doc.pages} language={language} saved={session.quiz} onScored={scored} /></div>
