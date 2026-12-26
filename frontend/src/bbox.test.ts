@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { readError } from "./api";
-import { bboxToRect, fitScale, uniqueBoxes } from "./bbox";
+import { bboxToRect, fitScale, joinMarks, uniqueBoxes } from "./bbox";
 
 test("scales a box from PDF points to pixels", () => {
   expect(bboxToRect([10, 20, 30, 50], 2)).toEqual({ left: 20, top: 40, width: 40, height: 60 });
@@ -16,4 +16,9 @@ test("reads our error format and survives a non-JSON reply", async () => {
   const ours = new Response(JSON.stringify({ error: { code: "no_credits", message: "No credits" } }), { status: 402 });
   expect((await readError(ours)).message).toBe("No credits");
   expect((await readError(new Response("<html>", { status: 502 }))).code).toBe("server");
+});
+test("a sentence behind two points is marked once, and as close when only one was said", () => {
+  const same = [[1, 2, 3, 4]], other = [[5, 6, 7, 8]];
+  expect(joinMarks([{ n: 1, status: "covered", boxes: same }, { n: 2, status: "missed", boxes: same }, { n: 3, status: "missed", boxes: other }]))
+    .toEqual([{ ns: [1, 2], status: "partial", boxes: same }, { ns: [3], status: "missed", boxes: other }]);
 });

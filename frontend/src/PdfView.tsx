@@ -1,11 +1,11 @@
 // Adapted from the earlier project's frontend/src/PdfView.tsx (see REUSED.md).
 import type { RenderTask } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
-import { bboxToRect, fitScale, uniqueBoxes } from "./bbox";
+import { bboxToRect, fitScale, joinMarks, uniqueBoxes, type Mark } from "./bbox";
 import { openPdf } from "./pdf";
 
-/** One PDF page with the cited passages highlighted. */
-export default function PdfView({ doc, page, boxes }: { doc: string; page: number; boxes: number[][] }) {
+/** One PDF page with the cited passages highlighted, or marked by an examiner. */
+export default function PdfView({ doc, page, boxes, marks }: { doc: string; page: number; boxes: number[][]; marks?: Mark[] }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [view, setView] = useState<{ scale: number; w: number; h: number } | null>(null);
@@ -38,16 +38,21 @@ export default function PdfView({ doc, page, boxes }: { doc: string; page: numbe
 
   // Percentages keep the highlights in place when the window is resized.
   const pct = (part: number, whole: number) => `${(part / whole) * 100}%`;
+  const place = (box: number[], { scale, w, h }: { scale: number; w: number; h: number }) => {
+    const r = bboxToRect(box, scale);
+    return { left: pct(r.left, w), top: pct(r.top, h), width: pct(r.width, w), height: pct(r.height, h) };
+  };
   return (
     <div ref={wrap} className="sheet">
       {error && <p role="alert" className="error">This page could not be shown.</p>}
       <canvas ref={canvas} role="img" aria-label={`Page ${page} of your notes`} />
-      {view && uniqueBoxes(boxes).map((b) => {
-        const r = bboxToRect(b, view.scale);
-        return <div key={b.join()} className="mark" style={{
-          left: pct(r.left, view.w), top: pct(r.top, view.h), width: pct(r.width, view.w), height: pct(r.height, view.h),
-        }} />;
-      })}
+      {view && !marks && uniqueBoxes(boxes).map((b) => <div key={b.join()} className="mark" style={place(b, view)} />)}
+      {/* The pen goes over one sentence after the other, line by line. */}
+      {view && marks && joinMarks(marks).flatMap((m, i) => m.boxes.map((b, line) => (
+        <div key={`${m.ns.join()} ${line} ${m.status}`} className={`mark pen ${m.status}`} style={{ ...place(b, view), animationDelay: `${.3 + i * .7 + line * .25}s` }}>
+          {line === 0 && <span className="tag" aria-hidden="true">{m.ns.join(", ")}</span>}
+        </div>
+      )))}
     </div>
   );
 }

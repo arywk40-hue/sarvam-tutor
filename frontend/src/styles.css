@@ -383,6 +383,19 @@ select { appearance: none; min-height: 2.75rem; padding: .4rem 2.4rem .4rem 1.1r
 .sheet { position: relative; min-height: 24rem; overflow: hidden; background: #fff; border-radius: .75rem; box-shadow: 0 0 0 1px var(--line), 0 4px 24px #00000012; }
 .sheet canvas { display: block; width: 100%; height: auto; }
 .mark { position: absolute; border-radius: 2px; background: #ffdf5a8c; box-shadow: 0 0 0 3px #ffdf5a8c; mix-blend-mode: multiply; }
+.mark.pen { transform-origin: left; animation: pen .55s cubic-bezier(.3, .1, .2, 1) backwards; }
+.mark.covered { background: #7ddba6a6; box-shadow: none; }
+.mark.partial { background: #ffd35c99; box-shadow: none; }
+.mark.missed { background: #ff9d8599; box-shadow: none; }
+.mark.unclear { background: #c9ccd699; box-shadow: none; }
+.tag { position: absolute; right: calc(100% + 5px); top: 50%; padding: .1rem .42rem; border-radius: 99px; color: #fff; font: 600 .8rem/1.3 var(--ui); white-space: nowrap; translate: 0 -50%; }
+.covered > .tag { background: #14653f; }
+.partial > .tag { background: #8a4b00; }
+.missed > .tag { background: #a32c08; }
+.unclear > .tag { background: #45474f; }
+@keyframes pen { from { transform: scaleX(0); opacity: 0; } }
+.key { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; list-style: none; }
+.key li { padding: .1rem .7rem; border-radius: 99px; font-size: .88rem; font-weight: 575; }
 
 .error { width: fit-content; max-width: min(40rem, calc(100% - 2rem)); margin: 0 auto 1.5rem; padding: .8rem 1.2rem; border-radius: .75rem; background: #fff1ec; color: #8f2300; box-shadow: inset 0 0 0 1px #f5c3b0; }
 .error.inline { flex-basis: 100%; margin: 0; }
@@ -404,6 +417,10 @@ sup, sub { font-size: .72em; line-height: 0; }
 
 @media (max-width: 52rem) {
   .work.open, .chat.open { grid-template-columns: minmax(0, 1fr); }
+  /* The marked page comes right after the result, before the buttons and the list of points. */
+  .work.open > .ask:has(.result) { display: contents; }
+  .work.open > .ask > .result ~ * { order: 2; }
+  .work.open > .ask:has(.result) + .page { order: 1; }
   .studying .notice { display: none; }  /* room for the chat on a phone */
   .chat { height: max(24rem, calc(100dvh - 17.75rem)); }
   .source { position: fixed; z-index: 5; inset: auto 0 0; max-height: 78dvh; padding-bottom: 2rem; border: 0; border-radius: 1.4rem 1.4rem 0 0; background: #fff; box-shadow: 0 -8px 40px #10382d40; }

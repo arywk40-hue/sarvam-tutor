@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { type Language, type Range, type Status } from "./api";
+import type { Mark } from "./bbox";
 
 const loadPdfView = () => import("./PdfView");   // PDF.js is large, so it loads after the notes are open
 const PdfView = lazy(loadPdfView);
@@ -8,13 +9,15 @@ export const readyPages = () => void loadPdfView().catch(() => {});
 
 export const STATUS: Record<Status, string> = { covered: "You said this", partial: "Close", missed: "Missed", unclear: "Couldn't judge" };
 
-export interface Shown { page: number; boxes: number[][] }
+export interface Shown { page: number; boxes: number[][]; marks?: Mark[] }
 
+const KEY: Status[] = ["covered", "partial", "missed", "unclear"];
 export function PageView({ doc, shown }: { doc: string; shown: Shown }) {
   return (
     <div className="page">
       <p className="cite">Page {shown.page} of your notes</p>
-      <Suspense fallback={<div className="sheet" />}><PdfView doc={doc} page={shown.page} boxes={shown.boxes} /></Suspense>
+      {shown.marks && <ul className="key">{KEY.filter((s) => shown.marks!.some((m) => m.status === s)).map((s) => <li key={s} className={s}>{STATUS[s]}</li>)}</ul>}
+      <Suspense fallback={<div className="sheet" />}><PdfView doc={doc} page={shown.page} boxes={shown.boxes} marks={shown.marks} /></Suspense>
     </div>
   );
 }
