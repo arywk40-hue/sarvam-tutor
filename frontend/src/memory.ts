@@ -116,7 +116,7 @@ export async function keepNotes(doc: Doc, language: Language, file: File | null)
   await moveOldPdf();
   putAway();
   write(DRAFT, null); write(CARDS, null); write(NOTES, null);
-  write(KEY, { id: doc.id, name: doc.name, url: doc.url, mode: "doubts", language, earlier: [], latest: [] } satisfies Kept);
+  write(KEY, { id: doc.id, name: doc.name, url: doc.url, mode: "viva", language, earlier: [], latest: [] } satisfies Kept);
   // The bytes, not the File: after a reload Safari uploads a File from IndexedDB as an empty request.
   const data = file && await file.arrayBuffer().catch(() => null);
   if (data) await save(`pdf:${doc.id}`, data);

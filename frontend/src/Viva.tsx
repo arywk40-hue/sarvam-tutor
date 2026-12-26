@@ -12,8 +12,8 @@ import { Words } from "./Words";
 interface Asked { q: Question; source: Source | null; answer: Answer | null; grade: Grade | null; followed: boolean }
 
 /** `practise` asks about certain pages. It comes from the progress report and the study plan. */
-export function Viva({ doc, language, active, practise, saved, onScored }: {
-  doc: string; language: Language; active: boolean; practise: { pages: number[] } | null; saved: Session["viva"]; onScored: () => void;
+export function Viva({ doc, language, active, practise, saved, onScored, onLearn, onPlan }: {
+  doc: string; language: Language; active: boolean; practise: { pages: number[] } | null; saved: Session["viva"]; onScored: () => void; onLearn: () => void; onPlan: () => void;
 }) {
   const [asked, setAsked] = useState<Asked[]>(() => saved.map((a) => ({ ...a, source: null })));
   const [at, setAt] = useState(Math.max(0, saved.length - 1));
@@ -49,8 +49,9 @@ export function Viva({ doc, language, active, practise, saved, onScored }: {
     return (
       <div className="panel ready">
         <h1>Ready for your viva?</h1>
-        <p className="lede">Three questions from your notes. Answer aloud or type, in any language. I check each answer against its page, then show what to practise.</p>
+        <p className="lede">Three questions from your notes. Answer aloud or type, in Hindi, English or a mix. Then your own page is marked: green for what you said, red for what you left out.</p>
         <button className="dark" onClick={() => void ask()} disabled={!!busy}>{busy ? "Reading your notes…" : "Start the viva"}</button>
+        {!busy && <div className="actions"><button className="quiet" onClick={onLearn}>Ask a doubt first</button><button className="quiet" onClick={onPlan}>Plan my days</button></div>}
         {problem}
       </div>
     );
@@ -105,7 +106,7 @@ export function Viva({ doc, language, active, practise, saved, onScored }: {
               <ul lang={current.q.language}>
                 {points.map((p, i) => (
                   <li key={i}>
-                    {"status" in p && <span className={`badge ${p.status as Status}`} lang="en">{STATUS[p.status as Status]}</span>}
+                    {"status" in p && <span className={`badge ${p.status as Status}`} lang="en">{i + 1}. {STATUS[p.status as Status]}</span>}
                     <Words of={p.point} /><q lang="und"><Words of={p.quote} /></q>
                   </li>
                 ))}
@@ -113,7 +114,8 @@ export function Viva({ doc, language, active, practise, saved, onScored }: {
             </div>
           )}
         </div>
-        {points && <PageView doc={doc} shown={{ page: current.q.page, boxes: points.flatMap((p) => p.boxes) }} />}
+        {points && <PageView doc={doc} shown={{ page: current.q.page, boxes: points.flatMap((p) => p.boxes),
+          marks: current.grade?.points.map((p, i) => ({ n: i + 1, status: p.status, boxes: p.boxes })) }} />}
       </div>
       <div className="next">
         {current.grade && !current.q.follow_up && !current.followed && (

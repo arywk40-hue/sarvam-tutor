@@ -17,7 +17,7 @@ import { RevisionNotes } from "./RevisionNotes";
 import { Languages, readyPages, useTask } from "./shared";
 import { Viva } from "./Viva";
 
-const MODES = { doubts: "Ask a doubt", lesson: "Video lesson", viva: "Viva Mode", quiz: "Quiz", paper: "Mock paper", revise: "Revise", progress: "Study plan" };
+const MODES = { viva: "Viva Mode", doubts: "Ask a doubt", lesson: "Video lesson", quiz: "Quiz", paper: "Mock paper", revise: "Revise", progress: "Study plan" };
 type Mode = keyof typeof MODES;
 const MAX_SCAN_PAGES = 20;
 const fresh = (doc: Doc): Session => ({ doc, doubts: [], viva: [], quiz: { questions: [], results: {} }, lesson: null, paper: null });
@@ -35,7 +35,7 @@ export function App() {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [language, setLanguage] = useState<Language>(kept()?.language ?? "en");
-  const [mode, setMode] = useState<Mode>("doubts");
+  const [mode, setMode] = useState<Mode>("viva");
   const [opening, setOpening] = useState(!!kept());   // bringing back the notes from before a refresh
   const [problem, setProblem] = useState("");
   const [news, setNews] = useState("");
@@ -66,7 +66,7 @@ export function App() {
   }
   /** The open chat, which is also the one that comes back after a refresh. */
   const talk = (c: Chat) => { stopAudio(); setChat(c); keep({ chat: c.id }); };
-  async function add(doc: Doc, file: File | null) { await keepNotes(doc, language, file); setNews(""); talk(newChat(doc)); open(fresh(doc), "doubts"); account.syncSoon(); }
+  async function add(doc: Doc, file: File | null) { await keepNotes(doc, language, file); setNews(""); talk(newChat(doc)); open(fresh(doc), "viva"); account.syncSoon(); }
   const upload = (file: File) => run("upload", async () => add(await api.upload(file), file));
   const sample = () => run("sample", async () => { const file = await sampleNotes(); await add(await api.upload(file), file); });
   const link = (url: string) => run("link", async () => add(await api.link(url), null));
@@ -130,8 +130,8 @@ export function App() {
       <main>
         {!ready && (
           <div className="hero">
-            <h1>{opening || problem ? "Welcome back" : doc && !picking ? "These notes are scanned" : "Learn from your notes, out loud"}</h1>
-            <p className="lede">{opening || problem ? "Your notes and progress are saved." : doc && !picking ? "I need to read the pages before we can start." : "Add a PDF, a website, a research paper or a GitHub repo. Face a viva from them, aloud or typed, in 11 Indian languages, and see what you left out and the page it is on."}</p>
+            <h1>{opening || problem ? "Welcome back" : doc && !picking ? "These notes are scanned" : "Practise your viva, out loud"}</h1>
+            <p className="lede">{opening || problem ? "Your notes and progress are saved." : doc && !picking ? "I need to read the pages before we can start." : "An examiner for your own notes. It asks, you answer in Hindi, English or a mix, and then your page is marked: green for what you said, red for what you left out."}</p>
           </div>
         )}
         {error && <p role="alert" className="error">{error}</p>}
@@ -187,7 +187,7 @@ export function App() {
                 {/* Modes stay mounted, so switching between them keeps the conversation. */}
                 <div className="mode" hidden={mode !== "doubts"}><Doubts key={chat.id} calls={account.calls} doc={doc.id} language={language} active={mode === "doubts"} chat={chat} chats={chats} onSaved={changed} request={request} card={<TodayCard doc={doc.id} onViva={() => go("viva")} onPlan={() => go("progress")} />} onNew={() => talk(newChat(doc))} onOpen={(c) => void openChat(c)} onRemove={dropChat} /></div>
                 <div className="mode" hidden={mode !== "lesson"}><LessonView key={doc.id} doc={doc.id} language={language} active={mode === "lesson"} saved={session.lesson} onPractise={practisePage} /></div>
-                <div className="mode" hidden={mode !== "viva"}><Viva key={doc.id} doc={doc.id} language={language} active={mode === "viva"} practise={practise} saved={session.viva} onScored={scored} /></div>
+                <div className="mode" hidden={mode !== "viva"}><Viva key={doc.id} doc={doc.id} language={language} active={mode === "viva"} practise={practise} saved={session.viva} onScored={scored} onLearn={() => go("doubts")} onPlan={() => go("progress")} /></div>
                 <div className="mode" hidden={mode !== "quiz"}><Quiz key={doc.id} doc={doc.id} count={doc.pages} language={language} saved={session.quiz} onScored={scored} /></div>
                 <div className="mode" hidden={mode !== "paper"}><Paper key={doc.id} doc={doc.id} count={doc.pages} language={language} active={mode === "paper"} saved={session.paper} onRunning={setExam} onScored={scored} onPractise={practisePage} /></div>
                 <div className="mode" hidden={mode !== "revise"}>
