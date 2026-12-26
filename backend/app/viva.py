@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.errors import AppError
-from app.llm import Language, Rejected, Source, Strict, check_new, check_numbers, check_text, in_language, number, source, supported, translate_all, write, write_in, check_subject
+from app.llm import Language, Rejected, Source, Strict, check_new, check_numbers, check_subject, check_text, in_language, mentions_source, number, source, supported, translate_all, write, write_in
 from app.pdf import Page
 from app.sarvam import Sarvam
 
@@ -108,11 +108,14 @@ def ask_page(sarvam: Sarvam, page: Page, language: Language, asked: list[str], f
         check_new(d.question, asked)
         check_subject(d.question)
         check_numbers([p.passage for p in d.points], cited)
-        ok = supported(sarvam, [(p.point, cited[p.passage]) for p in d.points])
-        kept = [p for p, good in zip(d.points, ok, strict=True) if good]
+        sayable = [p for p in d.points if not mentions_source(p.point)]  # nobody answers "as the figure caption shows"
+        if len(sayable) < 2:
+            raise Rejected("State each point as a fact about the subject. Do not mention a figure, the page or the notes.")
+        ok = supported(sarvam, [(p.point, cited[p.passage]) for p in sayable])
+        kept = [p for p, good in zip(sayable, ok, strict=True) if good]
         if len(kept) < 2:
             raise Rejected("The cited passages do not state these points: "
-                           + "; ".join(p.point for p, good in zip(d.points, ok, strict=True) if not good))
+                           + "; ".join(p.point for p, good in zip(sayable, ok, strict=True) if not good))
         kept = _answering(sarvam, d.question, kept)
         if len(kept) < 2:
             raise Rejected("Some points are true but do not answer the question. Every point must be a part of its answer.")

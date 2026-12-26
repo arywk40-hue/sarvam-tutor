@@ -168,12 +168,17 @@ def check_new(question: str, asked: list[str]) -> None:
         raise Rejected("That was already asked. Ask something different.")
 
 
-MENTIONS = re.compile(r"\b(according to|in|by|from) (the|these|your) (passages?|page|notes)\b|\bthe (passages?|notes) (state|say|explain|mention)", re.IGNORECASE)
+MENTIONS = re.compile(r"\b(according to|in|by|from) (the|these|your) (passages?|page|notes)\b|\bthe (passages?|notes) (state|say|explain|mention)"
+                      r"|\b(shown|seen|given|described|illustrated) (in|by|on) (the|this) (figure|diagram|graph|chart|table|image|caption)|\bfigure (caption|\d)", re.IGNORECASE)
+
+
+def mentions_source(text: str) -> bool:
+    return bool(MENTIONS.search(text))
 
 
 def check_subject(text: str) -> None:
-    if MENTIONS.search(text):
-        raise Rejected("Do not mention the passage, the page or the notes. Ask about the subject itself.")
+    if mentions_source(text):
+        raise Rejected("Do not mention the passage, the page, a figure or the notes. Ask about the subject itself.")
 
 
 def check_numbers(numbers: list[int], cited: dict[int, Passage]) -> None:

@@ -198,3 +198,12 @@ def test_points_that_do_not_answer_the_question_are_dropped():
     page = extract_pages(make_pdf(PAGE_1), 5)[0]
     q = ask_page(s, page, "en", [])
     assert [p.point for p in q.points] == [p["point"] for p in GOOD["points"]]
+
+
+def test_a_point_about_a_figure_caption_is_left_out():
+    """Seen live: "The sigmoid curve saturates near 1 as shown by the figure caption." No student would say that."""
+    caption = {"point": "The loss diverges as shown by the figure caption", "passage": 2}
+    q = write_question(FakeSarvam({**GOOD, "points": [*GOOD["points"], caption]}), extract_pages(make_pdf(PAGE_1), 10), "en", [])
+    assert [p.point for p in q.points] == [p["point"] for p in GOOD["points"]]
+    s = FakeSarvam({**GOOD, "points": [GOOD["points"][0], caption]}, GOOD)  # one point is not enough, so it tries again
+    assert len(write_question(s, extract_pages(make_pdf(PAGE_1), 10), "en", []).points) == 2 and len(s.calls) == 2
