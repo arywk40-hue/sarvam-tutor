@@ -16,16 +16,29 @@ export function fitScale(pageWidthPts: number, containerPx: number, min = 0.3): 
 }
 
 /** A point of an answer, with where it stands on the page and whether the student said it. */
-export interface Mark { n: number; status: Status; boxes: number[][] }
+export interface Mark { n: number; status: Status; boxes: number[][]; left?: number | null }
 /** Two points can come from the same sentence. It is drawn once, with both numbers, and as "close" when only one of them was said. */
-export function joinMarks(marks: Mark[]): { ns: number[]; status: Status; boxes: number[][] }[] {
-  const at = new Map<string, { ns: number[]; status: Status; boxes: number[][] }>();
+export interface Joined { ns: number[]; status: Status; boxes: number[][]; left: number }
+export function joinMarks(marks: Mark[]): Joined[] {
+  const at = new Map<string, Joined>();
   for (const m of marks) {
     const key = JSON.stringify(m.boxes), same = at.get(key);
     if (same) { same.ns.push(m.n); if (same.status !== m.status) same.status = "partial"; }
-    else at.set(key, { ns: [m.n], status: m.status, boxes: m.boxes });
+    else at.set(key, { ns: [m.n], status: m.status, boxes: m.boxes, left: m.left ?? Math.min(...m.boxes.map((b) => b[0])) });
   }
   return [...at.values()];
+}
+
+/** The numbers stand in the margin. Those of close lines go side by side: 0 is next to the text, 1 is one step further out. */
+export function columns(tops: number[], height: number): number[] {
+  const out: number[] = [];
+  tops.forEach((top, i) => {
+    const taken = out.filter((_, j) => j < i && Math.abs(tops[j] - top) < height);
+    let c = 0;
+    while (taken.includes(c)) c++;
+    out.push(c);
+  });
+  return out;
 }
 
 /** Two points often quote the same block: draw each box once. */

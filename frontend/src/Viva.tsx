@@ -115,7 +115,7 @@ export function Viva({ doc, language, active, practise, saved, onScored, onLearn
           )}
         </div>
         {points && <PageView doc={doc} shown={{ page: current.q.page, boxes: points.flatMap((p) => p.boxes),
-          marks: current.grade?.points.map((p, i) => ({ n: i + 1, status: p.status, boxes: p.boxes })) }} />}
+          marks: current.grade?.points.map((p, i) => ({ n: i + 1, status: p.status, boxes: p.boxes, left: p.left })) }} />}
       </div>
       <div className="next">
         {current.grade && !current.q.follow_up && !current.followed && (

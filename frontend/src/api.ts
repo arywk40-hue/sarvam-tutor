@@ -8,7 +8,7 @@ export interface ReadPage { number: number; blocks: { text: string; bbox: number
 export interface Range { first: number; last: number }
 export interface Cited { page: number; quote: string; boxes: number[][] }
 export interface Question { id: string; page: number; topic: string; question: string; language: Language; follow_up: boolean }
-export interface Point extends Cited { point: string }
+export interface Point extends Cited { point: string; left?: number | null }
 export interface Source { page: number; points: Point[] }
 export interface Clip { state: "working" | "ready" | "failed"; progress: number; subtitles: boolean }
 export interface Answer { transcript: string; language: string | null }
