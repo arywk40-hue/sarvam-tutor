@@ -93,9 +93,11 @@ sequenceDiagram
 | One model writes and a second one checks | A model is a poor judge of its own work | More calls for each answer |
 | The model cites a passage number, never a quote | The quote shown is always the page's real text | A wrong number has to be caught and corrected |
 | Our code counts the marks, not a model | The same marking always gives the same score | Marks are only covered, partly covered or missed |
-| Notes are kept in memory, not in a database | Simple and fast, and nothing is stored for long | Only one server can run, and a restart clears it |
+| Notes are kept in memory, not in a database | Simple and fast, and nothing is stored for long | Only one server can run, and a restart clears it until the browsers bring their part back |
 | The browser keeps its own copy | Survives a restart without an account | Progress stays on one device for guests |
-| Accounts are optional and only sync that copy | Anyone can try the app at once, and studying goes on if the database is away | Two devices that were offline can disagree about progress |
+| The work on the notes is kept in the browser too, sealed by the server | The free host has no disk that lasts, and answer keys must stay hidden | A new Sarvam key makes old sealed files unreadable |
+| Notes belong to a secret cookie, not to whoever knows their id | Guests are protected without signing in | Notes cannot be shared with a link |
+| Accounts are optional and only sync that copy | Anyone can try the app at once, and studying goes on if the database is away | Progress has to be kept for each device and added up |
 | Agents get the same features through one more address, without a sign-in | An agent gets the same checks and page numbers as the website | Agents share one limit per minute and the daily limit |
 | Calls to Sarvam wait in a queue | A crowd waits instead of getting errors | Some answers take over a minute at peak |
 
@@ -271,6 +273,8 @@ Paths that start with a slash alone, such as `/scan`, come after `/api/documents
 | `POST /papers`, then `/start`, `/hand-in`, `/again` | A mock paper |
 | `POST /lessons`, `POST /summaries` | A video lesson, one-page revision notes |
 | `GET /report` | Progress for each page |
+| `GET /work`, `PUT /work` | The sealed file with vivas, quizzes, lessons and papers, and putting it back |
+| `POST /api/leave` (the whole path) | Forget this browser and all its notes |
 | `POST /mcp` (the whole path) | Tools for AI agents. Each request stands alone |
 
 Errors always look like `{"error": {"code": "...", "message": "..."}}`. The message is written for the student.
@@ -279,7 +283,8 @@ Errors always look like `{"error": {"code": "...", "message": "..."}}`. The mess
 
 | Problem | What the student sees |
 |---|---|
-| The server restarted | The browser adds the notes again and repeats the request |
+| The server restarted | The browser puts the notes and the work back and repeats the request. A mock paper goes on |
+| Somebody opens the address of another student's notes | The same answer as for notes that do not exist |
 | No connection while sending a recording | The recording is kept, with "Send the same recording" |
 | The connection drops during a mock paper | The clock runs on, the answers are saved, and the paper is handed in when it is back |
 | Marking a paper fails | Nothing is stored, so the same answers can be handed in again |

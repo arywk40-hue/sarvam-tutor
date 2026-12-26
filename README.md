@@ -140,7 +140,7 @@ does not measure Sarvam's models or real voice. It needs a signed-in Claude Code
 On [Render](https://render.com), choose New > Blueprint, pick this repo and paste your Sarvam key when asked. `render.yaml` holds
 the rest. The free plan sleeps after 15 idle minutes and then forgets uploaded notes, so the app visits its own address every minute to
 stay awake. That uses up to 744 of the 750 free hours that Render gives a workspace each month: run only this one free service there.
-An update or a restart still clears the notes.
+An update or a restart still clears the server. The browser then puts the notes and the work on them back.
 
 On any other host: `Dockerfile` builds one container with the site and the API. Give the host `SARVAM_API_KEY` as a secret, use `https` (the
 microphone needs it) and run exactly one copy, because notes live in memory. The container limits each visitor to 60 paid
@@ -211,10 +211,11 @@ React + Vite ── /api ──> FastAPI
 - Prism marks each viva point as covered, partial or missed. Our code works out the score and writes the feedback. If
   Prism has no clear favourite, the point is shown as "Couldn't judge" and left out of the score.
 - `backend/app/connector.py` offers the same features to AI agents over MCP. It shares the notes, the checks and the daily limit with the website.
-- `backend/app/store.py` keeps everything in memory. It is gone when the server restarts.
+- `backend/app/store.py` keeps everything in memory, apart for each visitor. A random secret in a cookie that scripts cannot read says who the visitor is. Every request for some notes is checked against it, and somebody else's notes look the same as notes that do not exist.
+- `backend/app/work.py` seals the vivas, quizzes, lessons and papers of some notes into one encrypted file. The browser keeps it and cannot read it, because it holds the answer keys. After a restart the browser hands it back, and a running mock paper goes on with the time it has left.
 - `frontend/src/cards.ts` and `Revise.tsx` keep every answered question for revision. Mistakes are due at once, right answers after 1, 3, 7, 16 and 35 days. This runs in the browser and makes no Sarvam calls. Mistakes can be printed.
 - `frontend/src/plan.ts` works out the study plan from the date, the pages and the answers so far. It calls no model.
-- `frontend/src/memory.ts` remembers the notes in the student's browser. A refresh brings back the work, even a running mock paper. After a server restart the notes are added again and the progress is kept, and text read from a scan is not paid for twice.
+- `frontend/src/memory.ts` remembers the notes in the student's browser. A refresh brings back the work, even a running mock paper. After a server restart the notes and the work on them are put back, and text read from a scan is not paid for twice.
 - `backend/app/accounts.py` and `frontend/src/sync.ts` add optional accounts. Google confirms who the student is, and Postgres keeps the same records as the browser. Studying never waits for them. Only the first name, the Google ID and a hash of the sign-in are stored with the notes, and a student can delete everything.
 - `frontend/src/chats.ts` saves each chat in the browser. A student can reopen a past chat with its notes or start a new one. The start and the latest part of the open chat go with each question, so "but why?" is understood.
 
@@ -329,11 +330,11 @@ the live API. Everyone asks one doubt at the same moment, on an 8-core laptop:
 - Malayalam and Odia use a general voice, because Bulbul v4 Flash has no voice made for them.
 - Answers stop at 28 seconds, because the speech-to-text call accepts clips up to 30 seconds.
 - Recording needs `localhost` or an `https` address. Browsers block the microphone on plain `http` sites.
-- Signing in is optional. Anyone who has a document's random ID can open it until the server restarts, signed in or not.
-- If two devices change the progress of the same notes while one is offline, the version saved first in the account is kept. Chats and revision questions from both are joined.
+- Notes open only in the browser that added them, or on the devices of one account. There is no link to share notes with a friend yet. AI agents send no cookie, so an agent's notes are protected only by their random ID.
+- Progress from two devices is added up, also when one was offline. If the exam day was changed on one of them, the plan saved first in the account is kept.
 - Revision notes on long PDFs are written from an even sample of the pages, and the app says how many.
-- The browser keeps a copy of the PDF. On a shared computer, use Change notes, then Forget these notes, chats and progress.
-- After a server restart, earlier viva and quiz questions and an unfinished mock paper are lost. Chats are kept.
+- The browser keeps a copy of the PDF. On a shared computer, tick "This is a shared computer" first: then nothing is written to the disk, and closing the tab or pressing Finish and clear removes it. The PDF is then only in memory, so after a refresh it cannot be added again if the server restarts.
+- Work is brought back after a restart only in the browser it was done in, and only while the server has the same Sarvam key. An answer that is being marked at that moment has to be sent again.
 - Without signing in, chats stay in one browser. An account holds 60 MB. The last 60 chats and the last 8 sets of notes are kept.
 
 ## AI assistance
