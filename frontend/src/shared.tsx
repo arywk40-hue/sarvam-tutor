@@ -1,7 +1,10 @@
 import { lazy, Suspense, useState } from "react";
 import { type Language, type Range, type Status } from "./api";
 
-const PdfView = lazy(() => import("./PdfView"));   // PDF.js is large: load it only when a page is shown
+const loadPdfView = () => import("./PdfView");   // PDF.js is large, so it loads after the notes are open
+const PdfView = lazy(loadPdfView);
+/** Fetch it before it is needed: a new version of the app on the server takes the old files away. */
+export const readyPages = () => void loadPdfView().catch(() => {});
 
 export const STATUS: Record<Status, string> = { covered: "You said this", partial: "Close", missed: "Missed", unclear: "Couldn't judge" };
 
