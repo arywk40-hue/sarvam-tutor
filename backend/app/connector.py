@@ -1,6 +1,6 @@
 """Sarvam Tutor as an MCP server, so that an agent such as Sarvam Cowork can use it. The address is /mcp.
 
-It needs no sign-in, like the website: whoever has the id of some notes can use them, and the same limits apply.
+It needs no sign-in, like the website, and the same limits apply. An agent can only open notes that an agent added.
 The notes stay in this server's memory only, so an agent may have to open them again after a restart.
 """
 
@@ -31,6 +31,7 @@ from app.web import MAX_TEXT, MIN_WORDS, lay_out, read_link, split
 
 SAMPLES = [ROOT / "frontend" / d / "sample-notes.pdf" for d in ("dist", "public")]
 ORIGIN = {"notes": "Your notes as a whole", "general": "Not in your notes", "chat": ""}
+AGENTS = "agents"  # an agent sends no cookie. Its notes are apart from the website's, and their random id is the key to them
 GUIDE = """Sarvam Tutor helps a student study from their own lecture notes, in 11 languages.
 Open the notes first and keep the notes_id. If a tool says that the notes are gone, open them again.
 For a viva, ask one question at a time, wait for the student's own answer, and send it to mark_viva_answer word for word.
@@ -48,7 +49,7 @@ def add_text(store: Store, title: str, text: str) -> Document:
         raise AppError(422, "too_little_text", f"This is too short to study from. Send at least {MIN_WORDS} words.")
     parts = [t for paragraph in re.split(r"\n\s*\n", text) for t in split(" ".join(paragraph.split()))]
     data, pages = lay_out([("h1", title), *(("p", p) for p in parts)])
-    return store.add(title, data, pages)
+    return store.add(AGENTS, title, data, pages)
 
 
 def add_sample(store: Store, settings: Settings) -> Document:
@@ -56,7 +57,7 @@ def add_sample(store: Store, settings: Settings) -> Document:
     if path is None:
         raise AppError(404, "no_sample", "The sample notes are missing on this server. Send a link instead.")
     data = path.read_bytes()
-    return store.add("Sample notes", data, extract_pages(data, settings.max_pdf_pages))
+    return store.add(AGENTS, "Sample notes", data, extract_pages(data, settings.max_pdf_pages))
 
 
 def connector(sarvam: Sarvam, store: Store, limits: Limits, settings: Settings) -> MCPServer:
@@ -90,12 +91,12 @@ def connector(sarvam: Sarvam, store: Store, limits: Limits, settings: Settings) 
             raise AppError(422, "both", "Send a link or the text, not both.")
         if link.strip():
             w = read_link(link, settings.max_pdf_mb * 1024 * 1024, settings.max_pdf_pages)
-            doc = store.add(w.name[:120], w.data, w.pages, w.url, w.note)
+            doc = store.add(AGENTS, w.name[:120], w.data, w.pages, w.url, w.note)
         else:
             doc = add_text(store, title.strip() or "My notes", text) if text.strip() else add_sample(store, settings)
         readable = sum(bool(p.blocks) for p in doc.pages)
         if not readable:
-            store.remove(doc.id)
+            store.remove(AGENTS, doc.id)
             raise AppError(422, "scanned", "These pages are scanned images without text. Add them on the Sarvam Tutor website, which can read scans.")
         doc.notes = Notes(sarvam, doc.pages)
         return {"notes_id": doc.id, "name": doc.name, "pages": len(doc.pages), "pages_with_text": readable, **({"note": doc.note} if doc.note else {})}
@@ -108,7 +109,7 @@ def connector(sarvam: Sarvam, store: Store, limits: Limits, settings: Settings) 
         detailed: Annotated[bool, Field(description="True for a longer explanation with steps")] = False,
     ) -> dict:
         """Answer a doubt from the notes. Every statement says which page it comes from, or that it is not in the notes."""
-        doc = store.get(notes_id)
+        doc = store.get(AGENTS, notes_id)
         # Many chats can share these notes, so earlier questions are not used. The agent sends complete questions.
         d = answer_doubt(sarvam, notes_of(doc), question, language, [], "detailed" if detailed else "brief")
         return {"in_notes": d.found, "some_left_out": d.partly, "answer": [
@@ -121,7 +122,7 @@ def connector(sarvam: Sarvam, store: Store, limits: Limits, settings: Settings) 
         page: Annotated[int | None, Field(ge=1, description="Ask about this page only, for example a weak one")] = None,
     ) -> dict:
         """Write one oral-exam question from the notes. Show it to the student and wait for their answer."""
-        doc = store.get(notes_id)
+        doc = store.get(AGENTS, notes_id)
         chosen = [p for p in doc.pages if page in (None, p.number)]
         if not chosen:
             raise AppError(422, "bad_page", f"These notes have pages 1 to {len(doc.pages)}.")
@@ -137,7 +138,7 @@ def connector(sarvam: Sarvam, store: Store, limits: Limits, settings: Settings) 
         answer: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=3000), Field(description="The student's own answer, word for word, in any language")],
     ) -> dict:
         """Mark the student's answer against the page of the notes. It says which points were covered, partly covered or missed."""
-        t = turn(store.get(notes_id).viva, question_id)
+        t = turn(store.get(AGENTS, notes_id).viva, question_id)
         grade = grade_answer(sarvam, t.question, answer)
         t.answer, t.grade = Transcript(answer, f"{t.question.language}-IN"), grade
         return {"score_percent": None if grade.score is None else round(grade.score * 100), "page": grade.page, "feedback": grade.feedback,
@@ -149,7 +150,7 @@ def connector(sarvam: Sarvam, store: Store, limits: Limits, settings: Settings) 
         first_page: Annotated[int, Field(ge=1)] = 1, last_page: Annotated[int | None, Field(ge=1)] = None,
     ) -> dict:
         """Write one page of revision notes. Each point has its page number. This can take half a minute."""
-        doc = store.get(notes_id)
+        doc = store.get(AGENTS, notes_id)
         chosen = [p for p in doc.pages if first_page <= p.number <= (last_page or len(doc.pages))]
         if not chosen:
             raise AppError(422, "bad_pages", f"Choose pages between 1 and {len(doc.pages)}, the smaller one first.")
@@ -159,7 +160,7 @@ def connector(sarvam: Sarvam, store: Store, limits: Limits, settings: Settings) 
     @tool(0, READS)
     def show_weak_topics(notes_id: NotesId) -> dict:
         """What to revise next: the topics of the viva answers marked so far, weakest first."""
-        rows = report(store.get(notes_id))
+        rows = report(store.get(AGENTS, notes_id))
         return {"topics": [{"topic": r["topic"], "page": r["page"], "answers": r["answers"], "score_percent": round(r["score"] * 100)} for r in rows]}
 
     return server

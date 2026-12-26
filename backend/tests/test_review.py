@@ -11,23 +11,23 @@ from tests.test_session import Everything
 
 def test_notes_in_use_are_not_dropped():
     store = Store(2.5)  # room for two empty documents of about 1 MB
-    a, b = store.add("a", b"", []), store.add("b", b"", [])
-    store.get(a.id)
-    store.add("c", b"", [])
-    assert store.get(a.id) is a
+    a, b = store.add("me", "a", b"", []), store.add("me", "b", b"", [])
+    store.get("me", a.id)
+    store.add("me", "c", b"", [])
+    assert store.get("me", a.id) is a
     with pytest.raises(AppError):
-        store.get(b.id)
+        store.get("me", b.id)
 
 
 def test_room_is_counted_in_memory_not_in_documents():
     store = Store(50)
-    small = [store.add("s", b"x" * 500_000, []) for _ in range(20)]
-    assert all(store.get(d.id) for d in small)
-    big = store.add("b", b"x" * 40_000_000, [])
-    kept = sum(d.id in store._docs for d in small)
-    assert store.get(big.id) is big and 0 < kept < 10
-    huge = store.add("h", b"x" * 90_000_000, [])  # the notes just added always stay
-    assert list(store._docs) == [huge.id]
+    small = [store.add("me", "s", b"x" * 500_000, []) for _ in range(20)]
+    assert all(store.get("me", d.id) for d in small)
+    big = store.add("me", "b", b"x" * 40_000_000, [])
+    kept = sum(("me", d.id) in store._docs for d in small)
+    assert store.get("me", big.id) is big and 0 < kept < 10
+    huge = store.add("me", "h", b"x" * 90_000_000, [])  # the notes just added always stay
+    assert list(store._docs) == [("me", huge.id)]
 
 
 def test_choosing_an_option_is_free_but_a_viva_answer_is_not():

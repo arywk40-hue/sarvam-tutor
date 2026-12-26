@@ -134,7 +134,9 @@ def test_agents_and_the_website_share_the_daily_limit(agent_for):
     notes = a.use("open_notes", text=TEXT)["notes_id"]
     q = a.use("ask_viva_question", notes_id=notes)["question_id"]
     assert "limit for today" in a.fails("write_revision_notes", notes_id=notes)  # 5 more would make 7
-    for _ in range(4):
-        assert a.client.get(f"/api/documents/{notes}/questions/{q}/speech").status_code == 200
+    assert a.client.get(f"/api/documents/{notes}/session").status_code == 404  # the website cannot open an agent's notes
+    site = a.client.post("/api/documents", files={"file": ("n.pdf", make_pdf(PAGE_1), "application/pdf")}).json()["id"]
+    for _ in range(3):
+        assert a.client.get(f"/api/documents/{site}/questions/none/speech").status_code == 404  # it still counts
     assert "limit for today" in a.fails("mark_viva_answer", notes_id=notes, question_id=q, answer="It diverges.")
     assert a.use("show_weak_topics", notes_id=notes) == {"topics": []}  # free

@@ -1,4 +1,6 @@
-"""In-memory storage: one process, cleared on restart. The documents that were not used for the longest time are dropped first."""
+"""In-memory storage: one process, cleared on restart. The documents that were not used for the longest time are dropped first.
+
+Every visitor has a space of their own. A document is found only together with its owner, so knowing its id is not enough."""
 
 import threading
 import uuid
@@ -39,6 +41,7 @@ class DoubtTurn:
 
 @dataclass
 class Document:
+    owner: str
     id: str
     name: str
     data: bytes
@@ -65,17 +68,17 @@ class Document:
 class Store:
     def __init__(self, max_mb: float = 500) -> None:
         self._max = max_mb * 1_000_000
-        self._docs: OrderedDict[str, Document] = OrderedDict()
+        self._docs: OrderedDict[tuple[str, str], Document] = OrderedDict()
         self._lock = threading.Lock()
 
-    def add(self, name: str, data: bytes, pages: list[Page], url: str = "", note: str = "",
+    def add(self, owner: str, name: str, data: bytes, pages: list[Page], url: str = "", note: str = "",
             old_id: str | None = None) -> Document:
         """`old_id` brings back notes that a restart lost, so an open page can go on. It never replaces notes."""
-        doc = Document(old_id or new_id(), name, data, pages, url, note)
+        doc = Document(owner, old_id or new_id(), name, data, pages, url, note)
         with self._lock:
-            if doc.id in self._docs:
-                return self._docs[doc.id]
-            self._docs[doc.id] = doc
+            if known := self._docs.get((owner, doc.id)):
+                return known
+            self._docs[owner, doc.id] = doc
         self.trim()
         return doc
 
@@ -86,18 +89,23 @@ class Store:
             while total > self._max and len(self._docs) > 1:
                 total -= self._docs.popitem(last=False)[1].size
 
-    def get(self, doc_id: str) -> Document:
+    def get(self, owner: str, doc_id: str) -> Document:
         with self._lock:
-            doc = self._docs.get(doc_id)
+            doc = self._docs.get((owner, doc_id))
             if doc:
-                self._docs.move_to_end(doc_id)  # someone is studying these: drop others first
+                self._docs.move_to_end((owner, doc_id))  # someone is studying these: drop others first
         if doc is None:
             raise AppError(404, "notes_gone", "The server no longer has these notes. Add them again.")
         return doc
 
-    def remove(self, doc_id: str) -> None:
+    def remove(self, owner: str, doc_id: str) -> None:
         with self._lock:
-            self._docs.pop(doc_id, None)
+            self._docs.pop((owner, doc_id), None)
+
+    def remove_all(self, owner: str) -> None:
+        with self._lock:
+            for key in [k for k in self._docs if k[0] == owner]:
+                del self._docs[key]
 
 
 def new_id() -> str:

@@ -87,11 +87,12 @@ def test_a_clip_from_start_to_finish():
     sarvam = FakeSarvam()
     c = TestClient(create_app(Settings(), sarvam))
     r = send(c, recording(40), start="5")
-    assert (r.status_code, r.json()) == (201, {"id": "job-12345678", "video": True})
+    name = r.json()["id"]
+    assert r.status_code == 201 and r.json()["video"] and name.startswith("job-12345678.")
     [(what, clip, language)] = sarvam.used
     assert (what, language) == ("dub", "hi-IN") and length(clip) < 33
-    assert c.get("/api/clips/job-12345678").json() == {"state": "ready", "progress": 100, "subtitles": True}
-    film, text = (c.get(f"/api/clips/job-12345678/{part}") for part in ("media", "subtitles"))
+    assert c.get(f"/api/clips/{name}").json() == {"state": "ready", "progress": 100, "subtitles": True}
+    film, text = (c.get(f"/api/clips/{name}/{part}") for part in ("media", "subtitles"))
     assert (film.content, film.headers["content-type"]) == (b"video", "video/mp4")
     assert text.content == b"WEBVTT" and text.headers["content-type"].startswith("text/vtt")
 
