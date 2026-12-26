@@ -3,6 +3,7 @@ import { api, type Doc, type Language, type Progress, type Session } from "./api
 import { Account, useAccount } from "./Account";
 import { Chats } from "./PastChats";
 import { allChats, chatOf, newChat, removeChat, saveChat, type Chat } from "./chats";
+import { clearBrowser, isShared, setShared } from "./disk";
 import { Doubts } from "./Doubts";
 import { LessonView } from "./LessonView";
 import { stopAudio } from "./Listen";
@@ -89,9 +90,9 @@ export function App() {
     restoring = null; setOpening(false);
   }
   useEffect(() => { if (kept()) void reopen(); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => onNotesAgain((again) => {
+  useEffect(() => onNotesAgain((again, restored) => {
     setDoc((d) => (d?.id === again.id ? again : d));   // scanned pages have to be read again
-    setNews("The server had restarted, so I added your notes again. Your progress is kept, but viva and quiz questions from before may need a new start.");
+    if (!restored) setNews("The server had restarted, so I added your notes again. Your progress is kept, but viva and quiz questions from before may need a new start.");
   }), []);
   const drop = () => { stopAudio(); setDoc(null); setSession(null); setChat(null); setNews(""); setProblem(""); setChanging(false); void forget().then(changed); };
   async function openChat(c: Chat) {
@@ -104,6 +105,10 @@ export function App() {
   }
   const dropChat = (c: Chat) => void removeChat(c.id).then(() => { changed(); if (c.id === chat?.id && doc) talk(newChat(doc)); });
   const scored = () => { if (doc) void keepProgress(doc.id).then(() => { scoredAgain((n) => n + 1); account.syncSoon(); }); };
+
+  const shared = isShared();
+  /** Leave nothing of this student, neither here nor on the server. */
+  async function finish() { stopAudio(); await api.leave().catch(() => {}); await clearBrowser(); location.reload(); }
 
   const practisePages = (pages: number[]) => { setPractise({ pages }); go("viva"); };
   const practisePage = (page: number) => practisePages([page]);
@@ -118,6 +123,7 @@ export function App() {
             {doc.url ? <a className="file" title={doc.name} href={doc.url} target="_blank" rel="noreferrer">{doc.name}</a> : <span className="file" title={doc.name}>{doc.name}</span>}
             <button className="light small" onClick={() => { stopAudio(); setChanging(true); }} disabled={!!busy || exam}>Change notes</button>
           </>}
+          {shared && <button className="light small" onClick={() => void finish()} disabled={exam}>Finish and clear</button>}
           <Account account={account} disabled={exam} />
         </div>
       </header>
@@ -139,7 +145,7 @@ export function App() {
                 <button className="quiet" onClick={drop}>Forget these notes, chats and progress</button>
               </div>
             )}
-            {picking && <Drop busy={busy} onFile={upload} onSample={sample} onLink={link} where={account.person ? "Your notes and chats are saved in your account. Nobody else can see them." : account.client ? "You can study without signing in. Your notes and chats are then saved only in this browser, and nobody else who opens this site sees them." : "No login needed. Your notes and chats are saved in this browser, so other people who open this site see only their own."} />}
+            {picking && <Drop busy={busy} onFile={upload} onSample={sample} onLink={link} shared={shared} onShared={(on) => { if (on) { setShared(true); location.reload(); } else void finish(); }} where={shared ? "Nothing is kept on this computer. Press Finish and clear, or close this tab, when you are done." : account.person ? "Your notes and chats are saved in your account. Nobody else can see them." : account.client ? "You can study without signing in. Your notes and chats are then saved only in this browser, and nobody else who opens this site sees them." : "No login needed. Your notes and chats are saved in this browser, so other people who open this site see only their own."} />}
             {picking && doc && (
               <div className="next">
                 <span>{doc.name} stays saved, with its chats and progress.</span>
@@ -212,7 +218,7 @@ async function sampleNotes(): Promise<File> {
   return new File([await reply.blob()], "Machine learning notes (sample).pdf", { type: "application/pdf" });
 }
 
-function Drop({ busy, onFile, onSample, onLink, where }: { where: string; busy: string | null; onFile: (f: File) => void; onSample: () => void; onLink: (url: string) => void }) {
+function Drop({ busy, onFile, onSample, onLink, where, shared, onShared }: { where: string; shared: boolean; onShared: (on: boolean) => void; busy: string | null; onFile: (f: File) => void; onSample: () => void; onLink: (url: string) => void }) {
   const [url, setUrl] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -241,6 +247,7 @@ function Drop({ busy, onFile, onSample, onLink, where }: { where: string; busy: 
         </div>
       </form>
       <p className="private">{where}</p>
+      <label className="shared"><input type="checkbox" checked={shared} disabled={!!busy} onChange={(e) => onShared(e.target.checked)} /> This is a shared computer. Don't keep anything here.</label>
     </div>
   );
 }

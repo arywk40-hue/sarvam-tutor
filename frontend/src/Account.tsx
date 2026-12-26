@@ -81,8 +81,8 @@ export function Account({ account, disabled }: { account: ReturnType<typeof useA
   if (!client || person === undefined) return null;
   const leave = async () => { await clearBrowser(); window.google?.accounts.id.disableAutoSelect(); location.reload(); };
   // The last work goes to the account first. If that fails, nothing is cleared.
-  const out = () => run("out", async () => { await sync(); await api.signOut(); await leave(); });
-  const remove = () => run("delete", async () => { await api.deleteMe(); await leave(); });
+  const out = () => run("out", async () => { await sync(); await api.leave(); await api.signOut(); await leave(); });
+  const remove = () => run("delete", async () => { await api.deleteMe(); await api.leave(); await leave(); });
 
   return (
     <div className="account" ref={box}>
