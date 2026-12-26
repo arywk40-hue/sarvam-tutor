@@ -77,7 +77,7 @@ Sarvam's APIs. It is not an official Sarvam product.
 | Scanned PDFs | Working against the live Sarvam API, tried on a clean two-page scan and one handwritten page with formulas |
 | Recording | Checked in Chromium with synthetic speech. Not yet checked with a real voice or in Safari |
 | Hosting | Live on Render from the `Dockerfile`. Opening a PDF, a Hindi doubt, speech and a spoken viva were checked on the live site |
-| Connector for AI agents | Working with a standard MCP client: opening notes, a Hinglish doubt, a viva question, marking and weak topics ran against the live Sarvam API. Not yet tried from Sarvam Cowork |
+| Connector for AI agents | Working with a standard MCP client: opening notes, a Hinglish doubt, a viva question, marking and weak topics ran against the live Sarvam API. Also tried from Sarvam Cowork on the live site: its agent opened the sample notes, asked one viva question and marked a typed answer. Revision notes through the connector were only tested with fake replies |
 | Viva marking compared with our own marking | Planned |
 
 ## Set up
@@ -145,7 +145,8 @@ Calls cost ₹3.50 a minute. They end after three minutes, and there are ten a d
 
 ### Use it from an agent
 
-The server is also an MCP server. In your agent's settings, add a custom MCP server with this address and no sign-in:
+The server is also an MCP server. In your agent's settings, add a custom MCP server with this address and no sign-in. In Sarvam Cowork that is
+**Connectors > Add Custom MCP**, with **No sign-in** as the authentication:
 
 ```text
 https://sarvam-tutor.onrender.com/mcp
@@ -154,6 +155,9 @@ https://sarvam-tutor.onrender.com/mcp
 Then ask, for example: "Open the notes in this link and take my viva in Hindi, one question at a time." The agent has six tools: `open_notes`,
 `ask_notes`, `ask_viva_question`, `mark_viva_answer`, `write_revision_notes` and `show_weak_topics`. The expected points of a viva
 question stay on the server until the student has answered, so the agent can't give them away. Scanned PDFs have to be added on the website.
+
+Cowork may say "Couldn't save the MCP server" after half a minute although it did save it. Look under **Connectors > Custom** before adding it
+again, and start a new chat so that the tools load.
 
 ## Architecture
 
@@ -222,6 +226,7 @@ React + Vite ── /api ──> FastAPI
 | Bulbul (`bulbul:v4-flash`) | Reading questions, feedback and answers aloud, and narrating lessons |
 | Sarvam Translate (`mayura:v1`) | Doubts, viva and quizzes in other languages, and English parts of Hindi replies |
 | Document AI (Parse) | Scanned pages, and questions photographed from a book |
+| Cowork | Its agent takes a viva from the notes and marks it, through the app's [connector](#use-it-from-an-agent) |
 
 ## Results
 
