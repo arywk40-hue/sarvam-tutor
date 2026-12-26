@@ -1,66 +1,62 @@
 # Sarvam Tutor
 
-**You can read your notes ten times and still freeze when an examiner asks one question.** Sarvam Tutor lets you practise the
-hard part: explaining it out loud. It asks you questions from your own lecture notes, listens to your answer in English, Hindi or a
-mix, and shows what you missed, with the page it is on.
+**An examiner for your own notes.** It asks you a question out loud. You answer out loud, in Hindi, English or a mix. Then your own page
+is marked: green for what you said, red for what you left out.
+
+![A Hinglish answer about cross-validation, beside page 9 of the notes. The sentence that was said is green, the one that was left out is red.](docs/viva.jpg)
 
 - **Live link:** <https://sarvam-tutor.onrender.com> (after an update or a restart, the first visit can take about a minute)
 - **Demo video:** [a three-minute walkthrough](https://drive.google.com/file/d/1WwcD_t87d2PCAdtaFamtG_JtMsX-pS1h/view)
 
-| Face a viva out loud | Ask any doubt, and see the page |
-| --- | --- |
-| ![Viva Mode marks a spoken answer against the notes](docs/viva.jpg) | ![An answer with a formula, beside the page it comes from](docs/doubt.jpg) |
-| **Call the tutor, and switch languages** | **Watch a lesson made from your page** |
-| ![A call with the tutor in English and Hindi](docs/call.jpg) | ![A narrated lesson that points at the notes](docs/lesson.jpg) |
-
-These are screenshots of the real app. The spoken answers in them are a computer voice.
-
 ### Try it in a minute
 
 1. Open the [live link](https://sarvam-tutor.onrender.com) and press **Try sample notes**. No login and no PDF needed.
-2. Ask "overfitting kya hota hai?" and press the page number to see where the answer comes from.
-3. Press **New chat**, then **Face a viva**. Answer three questions, aloud or typed, and see your result.
-4. Open **Study plan** and press **In a week** to see what to do each day.
-5. Go back to **Ask a doubt** and press **Call the tutor**.
+2. Press **Start the viva**. Answer aloud, or press **Type instead**. Leave something out on purpose.
+3. Look at the page beside your answer, then press **Ask me a follow-up**: it goes after the part you missed.
+4. After three questions, press **See my result** for every point you left out and the page to practise.
 
-## What it does
+## The problem
 
-Upload a typed or scanned PDF, or paste a link to a website, research paper or GitHub repo, then:
+You can read your notes ten times and still freeze when an examiner asks one question. Reading feels like knowing. A viva asks for
+something else: saying it, in full, in your own words. Most students never practise that, because it needs another person who knows the notes
+and has the time. Many also think in one language and are examined in another.
 
-- **Ask a doubt**, typed or spoken, in 11 Indian languages, English included, or a mix. Ask in your own words: "what is my professor trying
-  to teach", "page 2 samjhao" and "simpler please" all work. It is one continuous chat that remembers what you
-  discussed. Past chats are saved in your browser, and you can reopen one or start a new one. Answers have headings,
-  steps and formulas drawn like in a textbook. The answer comes from your notes first, with a link to the page.
-  Background that the notes leave out is marked "Not in your notes". Choose a brief or detailed answer, and read it or
-  hear it in 11 Indian languages, English included. If the notes don't cover a question at all, the
-  app says so and answers from general knowledge.
-- **Viva Mode** asks three questions from your notes. You answer aloud, or type if you have no microphone or sit in a library. Each
-  expected point is marked against the page, with spoken feedback and a follow-up on what you missed. At the end you see your score,
-  every point you left out with its page, and which page to practise.
-- **Quiz** gives up to five multiple-choice questions. A second model has to reach the same answer before you see one.
-- **Revise** keeps every question you have answered. Mistakes come back first, right answers come back later, and your mistakes can be printed.
-  Quizzes and mock papers can also be limited to the pages you choose.
-- **One-page revision notes** give the main points of the notes, or of the pages you choose, in up to five short sections. A second model
-  checks each point against its page. They can be read aloud and printed, and they stay in the browser.
-- **Video lesson** explains a topic in about a minute. Each scene has a title, Bulbul's narration and captions, and zooms into
-  the passage of the notes it comes from. The lesson can be saved as a video file.
-- **Call the tutor.** Talk about your notes for up to three minutes, in the language you like. You can interrupt, and both
-  sides are written down while you speak. If the connection breaks, the app calls back once and carries on.
-- **Class recordings.** Open a recording, pause where you got lost, and hear the next 30 seconds in your language, with
-  subtitles. The voice is one of Sarvam's own, so nobody's voice is copied without being asked.
-- **Mock paper** is a timed exam written from the notes: short (20 marks), full (40 marks), entrance style (+4 for a right
-  choice, −1 for a wrong one) or your own, where you set the questions, the time and the marks. If the connection drops, the
-  answers stay in the browser and are handed in when it is back. The server keeps the clock and the answers. A question grid shows what is answered or marked
-  for review, and the paper hands itself in at zero. The result gives marks per section, time per question, the page behind
-  each answer and what to revise, and the same paper can be sat again.
-- Doubts, lessons, viva, quiz and mock paper all work in the language you pick: English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi,
-  Odia, Punjabi, Tamil or Telugu.
-- **Study plan.** Pick the day of your exam or viva, and the pages of your notes are shared over the days until then. Each day has pages to
-  go through, viva questions on them and mistakes to revise, and the last day is for a mock paper. If you miss a day, its pages move to
-  the days that are left. A page where you got less than half of the marks comes back. Below the plan are your weakest pages, each with a
-  button to practise it. The plan is worked out in the browser, so it uses no credits.
-- **Connector for AI agents.** An agent that supports MCP, the common way to give agents tools, can open notes, answer doubts, take a viva,
-  mark it and list weak topics. See [Use it from an agent](#use-it-from-an-agent).
+## What is different
+
+- **You do the explaining.** A chatbot explains to you. Here you talk, and it listens for what is missing.
+- **The AI does not give the marks.** Sarvam 105B writes the question. A second model, Sarvam Prism, decides for each point whether you
+  said it. Our code counts the marks, so the same marking always gives the same score.
+- **It shows the proof on your page.** Each point belongs to one sentence of your notes, and that sentence is what gets marked. The quote is copied
+  from the PDF by code, never written by a model.
+- **It admits doubt.** If Prism has no clear favourite, the point is shown as "Couldn't judge" and is left out of the score.
+- **It takes the answer the way students talk.** "Har fold ek baar validation set banta hai" counts as much as the textbook sentence.
+
+On 40 written answers with known marks, 94 of 96 points were marked as they should be and 2 were left out of the score. How we tested it, and what the
+test does not show, is under [Results](#results).
+
+## Before and after the viva
+
+The same notes, a PDF or a link to a website, research paper or public GitHub repo, also work for:
+
+| | |
+| --- | --- |
+| **Ask a doubt** | Typed, spoken or from a photo: "page 2 samjhao", "simpler please", "what is my professor trying to teach?" The answer links to the page, and background that the notes leave out is marked "Not in your notes" |
+| **Study plan** | Pick the day of the exam, and the pages are shared over the days until then. Pages you did badly on come back |
+| **Mock paper** | A timed exam written from the notes, with your own marking scheme if you like. It survives a lost connection and a server restart |
+| **Quiz and Revise** | Multiple-choice questions that a second model has solved too. Your mistakes come back until you know them |
+| **Video lesson** | One topic in about a minute, spoken over the page it comes from |
+| **Call the tutor** | Talk about the notes for up to three minutes, and interrupt when you like |
+| **Class recordings** | Hear 30 seconds of a lecture in your own language, with subtitles |
+| **Revision notes** | The main points on one page, each checked against its source |
+| **For AI agents** | The same viva over MCP, tried from Sarvam Cowork. See [Use it from an agent](#use-it-from-an-agent) |
+
+Doubts, lessons, viva, quiz and mock paper all work in English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu.
+
+| Ask any doubt, and see the page | Call the tutor, and switch languages |
+| --- | --- |
+| ![An answer with a formula, beside the page it comes from](docs/doubt.jpg) | ![A call with the tutor in English and Hindi](docs/call.jpg) |
+
+The pictures show the real app. In the call, the student is a computer voice.
 
 Built for the Sarvam Year-End Hackathon 2026, track **Learn a New Skill**. This is an independent project that uses
 Sarvam's APIs. It is not an official Sarvam product.
@@ -213,6 +209,8 @@ React + Vite ── /api ──> FastAPI
 - `backend/app/connector.py` offers the same features to AI agents over MCP. It shares the notes, the checks and the daily limit with the website.
 - `backend/app/store.py` keeps everything in memory, apart for each visitor. A random secret in a cookie that scripts cannot read says who the visitor is. Every request for some notes is checked against it, and somebody else's notes look the same as notes that do not exist.
 - `backend/app/work.py` seals the vivas, quizzes, lessons and papers of some notes into one encrypted file. The browser keeps it and cannot read it, because it holds the answer keys. After a restart the browser hands it back, and a running mock paper goes on with the time it has left.
+- `lines_of` in `backend/app/pdf.py` finds the lines on the page that hold the sentence behind each viva point. If two points share a sentence
+  and only one was said, it is marked "Close". On scanned pages, the whole paragraph is marked.
 - `frontend/src/cards.ts` and `Revise.tsx` keep every answered question for revision. Mistakes are due at once, right answers after 1, 3, 7, 16 and 35 days. This runs in the browser and makes no Sarvam calls. Mistakes can be printed.
 - `frontend/src/plan.ts` works out the study plan from the date, the pages and the answers so far. It calls no model.
 - `frontend/src/memory.ts` remembers the notes in the student's browser. A refresh brings back the work, even a running mock paper. After a server restart the notes and the work on them are put back, and text read from a scan is not paid for twice.
