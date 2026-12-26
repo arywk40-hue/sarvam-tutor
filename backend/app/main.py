@@ -25,14 +25,14 @@ from app.limits import Limits, cost
 from app.lesson import heading, topics, write_lesson
 from app.llm import Language, translate_all
 from app.paper import SCHEMES, Length, Scheme, again, cover, hand_in, start, write_paper
-from app.pdf import MAX_SCAN_PAGES, BBox, Block, Page, extract_pages, photo_to_pdf, scan_subset
+from app.pdf import BBox, Block, MAX_SCAN_PAGES, Page, extract_pages, lines_of, photo_to_pdf, scan_subset
 from app.quiz import write_quiz
 from app.sarvam import LANGUAGES, Sarvam, SarvamClient, Transcript
 from app.store import Document, DoubtTurn, QuizTurn, Store, VivaTurn, new_id, mcq_result, public_mcq, public_question, report, session, turn
 from app.search import Notes, spread
 from app.summary import write_summary
 from app.tutor import Doubt, Mode, Statement, answer_doubt, translate_answer
-from app.viva import askable, grade_answer, write_follow_up, write_question
+from app.viva import Question, askable, grade_answer, write_follow_up, write_question
 from app.web import read_link
 from app.work import MAX_BYTES, Seal
 
@@ -613,10 +613,16 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
 
     # --- Viva Mode ---
 
+    def pinpoint(doc: Document, q: Question) -> Question:
+        """Each point gets the lines of its own sentence, so that the page can show which ones were said."""
+        for p in q.points:
+            p.boxes = lines_of(doc.data, p.page, p.boxes[0], p.quote)
+        return q
+
     @app.post("/api/documents/{doc_id}/questions", status_code=201)
     def ask(doc: Mine, body: AskIn) -> dict:
         pages = [p for p in doc.pages if body.pages is None or p.number in body.pages]
-        t = VivaTurn(write_question(sarvam, pages, body.language, [v.question for v in list(doc.viva.values())], order=body.pages))
+        t = VivaTurn(pinpoint(doc, write_question(sarvam, pages, body.language, [v.question for v in list(doc.viva.values())], order=body.pages)))
         qid = new_id()
         doc.viva[qid] = t
         return public_question(qid, t)
@@ -626,7 +632,7 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
         first = turn(doc.viva, question_id)
         if first.grade is None:
             raise AppError(409, "not_graded", "Answer this question first.")
-        t = VivaTurn(write_follow_up(sarvam, doc.pages, first.question, first.grade, [v.question for v in list(doc.viva.values())]))
+        t = VivaTurn(pinpoint(doc, write_follow_up(sarvam, doc.pages, first.question, first.grade, [v.question for v in list(doc.viva.values())])))
         first.followed = True
         qid = new_id()
         doc.viva[qid] = t

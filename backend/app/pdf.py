@@ -127,6 +127,36 @@ def passages(page: Page) -> list[Passage]:
             for part in re.split(r"(?<=[.!?\u0964])\s+(?=\S)", block.text) if part.strip()]
 
 
+_LOOSE = re.compile(r"[\s\-\u00ad]+")  # line breaks and hyphens differ between the page and our clean text
+
+
+@one_at_a_time
+def lines_of(data: bytes, number: int, block: BBox, sentence: str) -> list[BBox]:
+    """The lines on the page that hold one sentence of a block. The whole block when they cannot be found, as on a scan."""
+    wanted = _LOOSE.sub("", sentence)
+    if not wanted:
+        return [block]
+    with pymupdf.open(stream=data, filetype="pdf") as doc:
+        x0, y0, x1, y1 = block
+        words = [w for w in doc[number - 1].get_text("words")
+                 if x0 - 1 <= (w[0] + w[2]) / 2 <= x1 + 1 and y0 - 1 <= (w[1] + w[3]) / 2 <= y1 + 1]
+    text, ends = "", []
+    for w in words:
+        text += _LOOSE.sub("", w[4])
+        ends.append(len(text))
+    start = text.find(wanted)
+    if start < 0:
+        return [block]
+    lines: dict[tuple[int, int], BBox] = {}
+    begin = 0
+    for w, end in zip(words, ends, strict=True):
+        if begin < start + len(wanted) and end > start:
+            old = lines.get((w[5], w[6]))
+            lines[w[5], w[6]] = (min(old[0], w[0]), min(old[1], w[1]), max(old[2], w[2]), max(old[3], w[3])) if old else (w[0], w[1], w[2], w[3])
+        begin = end
+    return list(lines.values()) or [block]
+
+
 MAX_SCAN_PAGES = 20  # Document AI's limit for one Parse job
 
 
