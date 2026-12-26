@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Depth, type Doubt, type Language } from "./api";
 import { Chats } from "./PastChats";
 import { joinTurns, saveTurn, talkOf, type Chat } from "./chats";
@@ -21,8 +21,8 @@ const cited = (d: Doubt | undefined): Shown | null => {
   return s ? { page: s.page!, boxes: s.boxes } : null;
 };
 
-export function Doubts({ doc, calls, language, active, chat, chats, onSaved, onNew, onOpen, onRemove, onViva }: {
-  onViva: () => void; doc: string; calls: boolean; language: Language; active: boolean; chat: Chat; chats: Chat[]; onSaved: () => void; onNew: () => void; onOpen: (c: Chat) => void; onRemove: (c: Chat) => void;
+export function Doubts({ doc, calls, language, active, chat, chats, onSaved, onNew, onOpen, onRemove, card, request }: {
+  card: ReactNode; request: { question: string } | null; doc: string; calls: boolean; language: Language; active: boolean; chat: Chat; chats: Chat[]; onSaved: () => void; onNew: () => void; onOpen: (c: Chat) => void; onRemove: (c: Chat) => void;
 }) {
   const saved = chat.turns;
   const [listed, setListed] = useState(false);
@@ -68,6 +68,8 @@ export function Doubts({ doc, calls, language, active, chat, chats, onSaved, onN
       if (at && wide() && !closed.current) setShown(at);
     });
   };
+  const handled = useRef<typeof request>(null);
+  useEffect(() => { if (request && request !== handled.current) { handled.current = request; ask(request.question); } });   // from the study plan
   const read = (file: File | undefined) => {
     if (file) void photo.run("photo", async () => {
       const { text: found } = await api.readPhoto(doc, await shrink(file), language);
@@ -90,10 +92,7 @@ export function Doubts({ doc, calls, language, active, chat, chats, onSaved, onN
               <h1>What's confusing you?</h1>
               <p>Ask in your own words. I'll explain it from your notes and show you the page.</p>
               <div className="starters">{STARTERS.map((s) => <button key={s} onClick={() => ask(s)}>{s}</button>)}</div>
-              <div className="face">
-                <p><strong>Exam or viva coming up?</strong> Answer three questions from these notes and see what you would leave out.</p>
-                <button className="dark" onClick={onViva}>Face a viva</button>
-              </div>
+              {card}
             </div>
           )}
           {turns.map((t, i) => (

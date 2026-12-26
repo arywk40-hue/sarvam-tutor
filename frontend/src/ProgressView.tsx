@@ -12,17 +12,12 @@ export function ProgressView({ doc, earlier, onPractise }: { doc: string; earlie
   }, [doc, earlier]);
 
   if (error) return <div className="panel ready"><p role="alert" className="error inline">{error}</p></div>;
-  if (!rows) return <div className="panel ready"><p role="status">Adding up your answers…</p></div>;
-  if (!rows.length) return (
-    <div className="panel ready">
-      <h1>Nothing to show yet</h1>
-      <p className="lede">Answer a viva question, take a quiz or sit a mock paper. Your weakest topics will be listed here first.</p>
-    </div>
-  );
+  if (!rows) return null;
+  if (!rows.length) return null;   // the study plan above says what to do first
   return (
     <div className="panel work">
       <div className="column">
-        <h1>Weakest first</h1>
+        <h2>Your weakest pages first</h2>
         <ul className="rows">
           {rows.map((r) => {
             const pct = Math.round(r.score * 100);

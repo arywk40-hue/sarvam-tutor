@@ -164,8 +164,9 @@ def translate_all(sarvam: Sarvam, texts: list[str], language: str, source_langua
 
 
 def check_new(question: str, asked: list[str]) -> None:
-    if any(SequenceMatcher(None, question.casefold(), q.casefold()).ratio() > 0.85 for q in asked):
-        raise Rejected("That was already asked. Ask something different.")
+    for q in asked:
+        if SequenceMatcher(None, question.casefold(), q.casefold()).ratio() > 0.85:
+            raise Rejected(f'"{q}" was already asked. Leave that idea out, and ask about another passage of the page.')
 
 
 MENTIONS = re.compile(r"\b(according to|in|by|from) (the|these|your) (passages?|page|notes)\b|\bthe (passages?|notes) (state|say|explain|mention)"

@@ -117,9 +117,10 @@ def ask_page(sarvam: Sarvam, page: Page, language: Language, asked: list[str], f
         if len(kept) < 2:
             raise Rejected("The cited passages do not state these points: "
                            + "; ".join(p.point for p, good in zip(sayable, ok, strict=True) if not good))
-        kept = _answering(sarvam, d.question, kept)
+        stated, kept = kept, _answering(sarvam, d.question, kept)
         if len(kept) < 2:
-            raise Rejected("Some points are true but do not answer the question. Every point must be a part of its answer.")
+            raise Rejected("These points are true but do not answer the question: " + "; ".join(p.point for p in stated if p not in kept)
+                           + " Keep the points and write a question that all of them answer.")
         question, *said = in_language(sarvam, [d.question, *(p.point for p in kept)], language)
         return Question(page=page.number, language=language, topic=d.topic.strip()[:1].upper() + d.topic.strip()[1:], question=question,
                         points=[Point(point=text, **source(cited[p.passage]).model_dump())
@@ -134,19 +135,23 @@ def _is_list(page: Page) -> bool:
     return bool(NOT_CONTENT.fullmatch(first)) or (page.words < 250 and any(CONTENTS.match(b.text) for b in page.blocks[:4]))
 
 
-def usable_pages(pages: list[Page], used: list[int], rng: random.Random) -> list[Page]:
-    """Pages worth asking about, least-used first, in random order."""
-    usable = [p for p in pages if p.words >= MIN_PAGE_WORDS and not _is_list(p)]
+def askable(pages: list[Page]) -> list[Page]:
+    return [p for p in pages if p.words >= MIN_PAGE_WORDS and not _is_list(p)]
+
+
+def usable_pages(pages: list[Page], used: list[int], rng: random.Random, order: list[int] | None = None) -> list[Page]:
+    """Pages worth asking about, least-used first. Among those, the wanted order counts, or chance."""
+    usable = askable(pages)
     if not usable:
         raise AppError(422, "too_little_text", "These pages have too little text to ask a question from.")
-    return sorted(usable, key=lambda p: (used.count(p.number), rng.random()))
+    return sorted(usable, key=lambda p: (used.count(p.number), order.index(p.number) if order else rng.random()))
 
 
 def write_question(sarvam: Sarvam, pages: list[Page], language: Language, previous: list[Question],
-                   rng: random.Random | None = None) -> Question:
+                   rng: random.Random | None = None, order: list[int] | None = None) -> Question:
     """Pick a page that has not been asked about yet, then write a question whose points cite its sentences."""
-    usable = usable_pages(pages, [q.page for q in previous], rng or random.Random())
-    for page in (usable * 2 if len(usable) == 1 else usable)[:PAGES_TO_TRY]:  # a page to practise has no other to fall back on
+    usable = usable_pages(pages, [q.page for q in previous], rng or random.Random(), order)
+    for page in (usable * PAGES_TO_TRY)[:PAGES_TO_TRY]:  # one or two pages to practise are tried again
         found = ask_page(sarvam, page, language, [q.written for q in previous])
         if found:
             return found

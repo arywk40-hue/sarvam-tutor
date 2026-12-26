@@ -86,7 +86,21 @@ def test_follow_up_targets_the_missed_point_and_is_new():
 
 def test_practise_one_page():
     c, url, _ = start(FakeSarvam(), make_pdf(PAGE_1, PAGE_1, PAGE_1))
-    assert c.post(f"{url}/questions", json={"page": 3}).json()["page"] == 3
+    assert c.post(f"{url}/questions", json={"pages": [3]}).json()["page"] == 3
+
+
+def test_a_viva_stays_on_the_pages_of_the_day():
+    for day in ([2, 5], [5, 2]):   # the plan puts pages without an answer first
+        c, url, _ = start(FakeSarvam(), make_pdf(*[PAGE_1] * 6))
+        assert c.post(f"{url}/questions", json={"pages": day}).json()["page"] == day[0]
+
+
+def test_a_study_plan_leaves_out_pages_with_nothing_to_learn():
+    sarvam = FakeSarvam()
+    c, url, _ = start(sarvam, make_pdf("Thank you", PAGE_1, PAGE_1))
+    rows = c.get(f"{url}/study-pages").json()
+    assert [r["page"] for r in rows] == [2, 3] and all(isinstance(r["title"], str) for r in rows)
+    assert not sarvam.calls   # a plan costs nothing
 
 
 # --- Doubts ---
@@ -249,7 +263,7 @@ def test_scan_reads_only_scanned_pages_once():
     for _ in range(2):
         assert c.post(f"{url}/scan", json={"language": "hi"}).json()["pages_with_text"] == 3
     assert sarvam.used == [("read_scan", 1, "hi-IN")]
-    q = c.post(f"{url}/questions", json={"page": 2}).json()
+    q = c.post(f"{url}/questions", json={"pages": [2]}).json()
     [box] = c.get(f"{url}/questions/{q['id']}/source").json()["points"][0]["boxes"]
     assert box == pytest.approx([59.5, 168.4, 535.5, 421], abs=0.5)
 

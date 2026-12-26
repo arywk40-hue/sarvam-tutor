@@ -8,6 +8,7 @@ import { LessonView } from "./LessonView";
 import { stopAudio } from "./Listen";
 import { earlierProgress, forget, keep, keepNotes, keepProgress, keepRead, kept, onNotesAgain, restore, takeOut } from "./memory";
 import { Paper } from "./Paper";
+import { PlanView, TodayCard } from "./PlanView";
 import { ProgressView } from "./ProgressView";
 import { Quiz } from "./Quiz";
 import { Revise } from "./Revise";
@@ -15,7 +16,7 @@ import { RevisionNotes } from "./RevisionNotes";
 import { Languages, readyPages, useTask } from "./shared";
 import { Viva } from "./Viva";
 
-const MODES = { doubts: "Ask a doubt", lesson: "Video lesson", viva: "Viva Mode", quiz: "Quiz", paper: "Mock paper", revise: "Revise", progress: "Progress" };
+const MODES = { doubts: "Ask a doubt", lesson: "Video lesson", viva: "Viva Mode", quiz: "Quiz", paper: "Mock paper", revise: "Revise", progress: "Study plan" };
 type Mode = keyof typeof MODES;
 const MAX_SCAN_PAGES = 20;
 const fresh = (doc: Doc): Session => ({ doc, doubts: [], viva: [], quiz: { questions: [], results: {} }, lesson: null, paper: null });
@@ -38,7 +39,9 @@ export function App() {
   const [problem, setProblem] = useState("");
   const [news, setNews] = useState("");
   const [changing, setChanging] = useState(false);    // choosing other notes; the old ones stay until then
-  const [practise, setPractise] = useState<{ page: number } | null>(null);
+  const [practise, setPractise] = useState<{ pages: number[] } | null>(null);
+  const [request, setRequest] = useState<{ question: string } | null>(null);   // a question from the study plan
+  const [, scoredAgain] = useState(0);   // the plan reads new marks from the browser
   const [revising, setRevising] = useState(false);   // the notes would give the answers away
   const [exam, setExam] = useState(false);   // a paper is running: everything else waits
   const { busy, error, run } = useTask<"upload" | "sample" | "link" | "scan">();
@@ -58,7 +61,7 @@ export function App() {
 
   function open(s: Session, m: Mode) {
     setSession(s); setDoc(s.doc); setMode(s.paper?.started && !s.paper.result ? "paper" : m);
-    setPractise(null); setExam(false); setChanging(false); setProblem("");
+    setPractise(null); setRequest(null); setExam(false); setChanging(false); setProblem("");
   }
   /** The open chat, which is also the one that comes back after a refresh. */
   const talk = (c: Chat) => { stopAudio(); setChat(c); keep({ chat: c.id }); };
@@ -100,9 +103,10 @@ export function App() {
     await reopen(); setNews("");
   }
   const dropChat = (c: Chat) => void removeChat(c.id).then(() => { changed(); if (c.id === chat?.id && doc) talk(newChat(doc)); });
-  const scored = () => { if (doc) void keepProgress(doc.id).then(account.syncSoon); };
+  const scored = () => { if (doc) void keepProgress(doc.id).then(() => { scoredAgain((n) => n + 1); account.syncSoon(); }); };
 
-  const practisePage = (page: number) => { setPractise({ page }); go("viva"); };
+  const practisePages = (pages: number[]) => { setPractise({ pages }); go("viva"); };
+  const practisePage = (page: number) => practisePages([page]);
 
   return (
     <div className={ready ? "app studying" : "app"}>
@@ -175,7 +179,7 @@ export function App() {
                 {news && <p className="next" role="status">{news} <button className="quiet" onClick={() => setNews("")}>OK</button></p>}
                 {doc.note && <p className="next">{doc.note}</p>}
                 {/* Modes stay mounted, so switching between them keeps the conversation. */}
-                <div className="mode" hidden={mode !== "doubts"}><Doubts key={chat.id} calls={account.calls} doc={doc.id} language={language} active={mode === "doubts"} chat={chat} chats={chats} onSaved={changed} onViva={() => go("viva")} onNew={() => talk(newChat(doc))} onOpen={(c) => void openChat(c)} onRemove={dropChat} /></div>
+                <div className="mode" hidden={mode !== "doubts"}><Doubts key={chat.id} calls={account.calls} doc={doc.id} language={language} active={mode === "doubts"} chat={chat} chats={chats} onSaved={changed} request={request} card={<TodayCard doc={doc.id} onViva={() => go("viva")} onPlan={() => go("progress")} />} onNew={() => talk(newChat(doc))} onOpen={(c) => void openChat(c)} onRemove={dropChat} /></div>
                 <div className="mode" hidden={mode !== "lesson"}><LessonView key={doc.id} doc={doc.id} language={language} active={mode === "lesson"} saved={session.lesson} onPractise={practisePage} /></div>
                 <div className="mode" hidden={mode !== "viva"}><Viva key={doc.id} doc={doc.id} language={language} active={mode === "viva"} practise={practise} saved={session.viva} onScored={scored} /></div>
                 <div className="mode" hidden={mode !== "quiz"}><Quiz key={doc.id} doc={doc.id} count={doc.pages} language={language} saved={session.quiz} onScored={scored} /></div>
@@ -184,6 +188,7 @@ export function App() {
                   {mode === "revise" && <Revise key={doc.id} doc={doc.id} name={doc.name} onBusy={setRevising} />}
                   <div className="mode" hidden={revising}><RevisionNotes key={doc.id} doc={doc.id} name={doc.name} count={doc.pages} language={language} /></div>
                 </div>
+                {mode === "progress" && <PlanView key={doc.id} doc={doc.id} onGo={go} onViva={practisePages} onChanged={account.syncSoon} onExplain={(question) => { go("doubts"); setRequest({ question }); }} />}
                 {mode === "progress" && <ProgressView doc={doc.id} earlier={earlierProgress(doc.id) ?? NONE} onPractise={practisePage} />}
               </>
             )}

@@ -1,3 +1,5 @@
+import type { Topic } from "./plan";
+
 export type Language = "en" | "hi" | "bn" | "gu" | "kn" | "ml" | "mr" | "od" | "pa" | "ta" | "te";
 export interface Doc { id: string; name: string; pages: number; pages_with_text: number; scanned_pages: number; url: string; note: string }
 /** Someone who signed in. */
@@ -130,7 +132,7 @@ export const api = {
   doubtText: (doc: string, id: string, language: string) => call<{ texts: string[]; headings: string[] }>(`/documents/${doc}/doubts/${id}/text?language=${language}`),
   doubtSpeech: (doc: string, id: string, language: string) => clip(`/documents/${doc}/doubts/${id}/speech?language=${language}`),
 
-  ask: (doc: string, language: Language, page?: number) => post<Question>(`/documents/${doc}/questions`, { language, page }),
+  ask: (doc: string, language: Language, pages?: number[]) => post<Question>(`/documents/${doc}/questions`, { language, pages }),
   questionSpeech: (doc: string, id: string) => clip(`/documents/${doc}/questions/${id}/speech`),
   answer: (doc: string, id: string, audio: Blob, signal: AbortSignal) => send<Answer>(`/documents/${doc}/questions/${id}/answer`, "audio", audio, "answer", signal),
   typed: (doc: string, id: string, text: string) => post<Answer>(`/documents/${doc}/questions/${id}/typed`, { text }),
@@ -139,6 +141,7 @@ export const api = {
   followUp: (doc: string, id: string) => post<Question>(`/documents/${doc}/questions/${id}/follow-up`),
   source: (doc: string, id: string) => call<Source>(`/documents/${doc}/questions/${id}/source`),
 
+  studyPages: (doc: string) => call<Topic[]>(`/documents/${doc}/study-pages`),
   topics: (doc: string) => call<string[]>(`/documents/${doc}/topics`),
   lesson: (doc: string, topic: string, language: Language) => post<Lesson>(`/documents/${doc}/lessons`, { topic, language }),
   sceneSpeech: (doc: string, id: string, n: number) => clip(`/documents/${doc}/lessons/${id}/scenes/${n}/speech`),

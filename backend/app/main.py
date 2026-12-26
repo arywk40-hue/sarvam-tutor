@@ -21,7 +21,7 @@ from app.connector import connector, routes
 from app.errors import AppError
 from app.formulas import plain, spoken
 from app.limits import Limits, cost
-from app.lesson import topics, write_lesson
+from app.lesson import heading, topics, write_lesson
 from app.llm import Language, translate_all
 from app.paper import SCHEMES, Length, Scheme, again, cover, hand_in, start, write_paper
 from app.pdf import MAX_SCAN_PAGES, BBox, Block, Page, extract_pages, photo_to_pdf, scan_subset
@@ -31,7 +31,7 @@ from app.store import Document, DoubtTurn, QuizTurn, Store, VivaTurn, new_id, mc
 from app.search import Notes, spread
 from app.summary import write_summary
 from app.tutor import Doubt, Mode, Statement, answer_doubt, translate_answer
-from app.viva import grade_answer, write_follow_up, write_question
+from app.viva import askable, grade_answer, write_follow_up, write_question
 from app.web import read_link
 
 MAX_AUDIO_BYTES = 5 * 1024 * 1024  # a 28-second browser recording is well under 1 MB
@@ -62,7 +62,7 @@ class LanguageIn(BaseModel):
 
 
 class AskIn(LanguageIn):
-    page: int | None = None  # practise one page again, from the progress report
+    pages: Annotated[list[int], Field(max_length=1000)] | None = None  # only these, the first ones first, from the progress report or the study plan
 
 
 class TypedIn(BaseModel):
@@ -465,6 +465,16 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
         doc = store.get(doc_id)
         return topics(doc.notes) if doc.notes else []
 
+    @app.get("/api/documents/{doc_id}/study-pages")
+    def study_pages(doc_id: str) -> list[dict]:
+        """What a study plan is made of: every page that has something to learn, with its heading."""
+        doc = store.get(doc_id)
+        names: dict[int, str] = {}
+        for part in doc.notes.parts if doc.notes else []:
+            if name := heading(part.title):
+                names.setdefault(part.page, name)
+        return [{"page": p.number, "title": names.get(p.number, "")} for p in askable(doc.pages)]
+
     @app.post("/api/documents/{doc_id}/lessons", status_code=201)
     def new_lesson(doc_id: str, body: LessonIn) -> dict:
         doc = store.get(doc_id)
@@ -578,8 +588,8 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
     @app.post("/api/documents/{doc_id}/questions", status_code=201)
     def ask(doc_id: str, body: AskIn) -> dict:
         doc = store.get(doc_id)
-        pages = [p for p in doc.pages if body.page in (None, p.number)]
-        t = VivaTurn(write_question(sarvam, pages, body.language, [v.question for v in list(doc.viva.values())]))
+        pages = [p for p in doc.pages if body.pages is None or p.number in body.pages]
+        t = VivaTurn(write_question(sarvam, pages, body.language, [v.question for v in list(doc.viva.values())], order=body.pages))
         qid = new_id()
         doc.viva[qid] = t
         return public_question(qid, t)

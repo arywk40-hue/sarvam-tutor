@@ -2,13 +2,14 @@ import { api, lost, type Doc, type Language, type Progress, type ReadPage, type 
 import { addCards, type Card, type NewCard } from "./cards";
 import { chatOf, removeChatsOf } from "./chats";
 import { erase, eraseEverywhere, load, read, save, write } from "./disk";
+import type { Plan } from "./plan";
 import { mergeProgress } from "./progress";
 import { fromAccount } from "./sync";
 
 /** What this browser remembers, so a refresh or a server restart does not lose the student's place.
  *  The small facts are in localStorage. The PDF is in IndexedDB, to add it again if the server forgot it.
  *  One set of notes is open at a time. The others are put away under their id, each with its own progress. */
-interface Kept { id: string; name: string; url: string; mode: string; language: Language; chat?: string; earlier: Progress[]; latest: Progress[] }
+interface Kept { id: string; name: string; url: string; mode: string; language: Language; chat?: string; earlier: Progress[]; latest: Progress[]; plan?: Plan }
 const KEY = "sarvam-tutor", DRAFT = "sarvam-tutor-paper", CARDS = "sarvam-tutor-cards", NOTES = "sarvam-tutor-notes";
 const OPEN = [KEY, DRAFT, CARDS, NOTES], AWAY = "sarvam-tutor:", MOST = 8;   // sets of notes that are kept
 
@@ -20,6 +21,14 @@ export function kept(): Kept | null {
 /** Progress from before a restart. Another tab may have opened other notes since. */
 export const earlierProgress = (doc: string) => { const k = kept(); return k?.id === doc ? k.earlier : null; };
 export const keep = (part: Partial<Kept>) => { const k = kept(); if (k) write(KEY, { ...k, ...part }); };
+
+/** All answers on these notes so far, one row for each page. It needs no server. */
+export const progressOf = (doc: string) => { const k = kept(); return k?.id === doc ? mergeProgress(k.earlier, k.latest) : []; };
+export function planOf(doc: string): Plan | null {
+  const k = kept();
+  return k?.id === doc && k.plan && Array.isArray(k.plan.topics) && Array.isArray(k.plan.done) ? k.plan : null;
+}
+export const keepPlan = (doc: string, plan: Plan | undefined) => { if (kept()?.id === doc) keep({ plan }); };
 
 /** Put the open notes away, with their progress and revision questions. */
 function putAway() {
@@ -48,11 +57,11 @@ export async function removeNotesHere(id: string) {
 }
 
 /** Everything small about one set of notes, as an account keeps it. The open chat, tab and language belong to one device. */
-export interface Bundle { id: string; open: boolean; content: { name: string; url: string; language: Language; earlier: Progress[]; latest: Progress[]; cards: Card[]; summary: Summary | null } }
+export interface Bundle { id: string; open: boolean; content: { name: string; url: string; language: Language; earlier: Progress[]; latest: Progress[]; cards: Card[]; summary: Summary | null; plan?: Plan } }
 export function bundles(): Bundle[] {
   const pack = (values: unknown[], open: boolean): Bundle | null => {
     const [k, , cards, notes] = values as [Kept | null, unknown, { doc: string; cards: Card[] } | null, { doc: string; notes: Summary } | null];
-    return k && { id: k.id, open, content: { name: k.name, url: k.url, language: k.language, earlier: k.earlier, latest: k.latest,
+    return k && { id: k.id, open, content: { name: k.name, url: k.url, language: k.language, earlier: k.earlier, latest: k.latest, plan: k.plan,
       cards: cards?.doc === k.id ? cards.cards : [], summary: notes?.doc === k.id ? notes.notes : null } };
   };
   let away: string[] = [];
@@ -62,7 +71,7 @@ export function bundles(): Bundle[] {
 }
 export function putBundle(id: string, { cards, summary, ...facts }: Bundle["content"], at: number) {
   const open = kept(), mine = open?.id === id, old = mine ? OPEN.map((key) => read(key)) : read<{ values: unknown[] }>(AWAY + id)?.values;
-  const k: Kept = { mode: "doubts", ...(old?.[0] as Kept | undefined), ...facts, id };
+  const k: Kept = { mode: "doubts", ...(old?.[0] as Kept | undefined), ...facts, plan: facts.plan, id };   // a plan deleted on another device goes here too
   if (mine) k.language = open.language;
   const values = [k, old?.[1] ?? null, cards.length ? { doc: id, cards } : null, summary && { doc: id, notes: summary }];
   if (mine) OPEN.forEach((key, i) => write(key, values[i])); else write(AWAY + id, { at, values });
@@ -71,7 +80,7 @@ export function putBundle(id: string, { cards, summary, ...facts }: Bundle["cont
 export function joinNotes(theirs: Bundle["content"], ours: Bundle["content"]): Bundle["content"] {
   const cards = new Map(ours.cards.map((c) => [c.id, c]));
   for (const c of theirs.cards) if (c.step >= (cards.get(c.id)?.step ?? 0)) cards.set(c.id, c);
-  return { ...theirs, cards: [...cards.values()].sort((a, b) => a.due - b.due), summary: theirs.summary ?? ours.summary };
+  return { ...theirs, cards: [...cards.values()].sort((a, b) => a.due - b.due), summary: theirs.summary ?? ours.summary, plan: theirs.plan ?? ours.plan };
 }
 async function onlyTheLatest() {
   let away: { id: string; at: number }[] = [];

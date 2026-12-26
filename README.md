@@ -20,7 +20,8 @@ These are screenshots of the real app. The spoken answers in them are a computer
 1. Open the [live link](https://sarvam-tutor.onrender.com) and press **Try sample notes**. No login and no PDF needed.
 2. Ask "overfitting kya hota hai?" and press the page number to see where the answer comes from.
 3. Press **New chat**, then **Face a viva**. Answer three questions, aloud or typed, and see your result.
-4. Go back to **Ask a doubt** and press **Call the tutor**.
+4. Open **Study plan** and press **In a week** to see what to do each day.
+5. Go back to **Ask a doubt** and press **Call the tutor**.
 
 ## What it does
 
@@ -54,7 +55,10 @@ Upload a typed or scanned PDF, or paste a link to a website, research paper or G
   each answer and what to revise, and the same paper can be sat again.
 - Doubts, lessons, viva, quiz and mock paper all work in the language you pick: English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi,
   Odia, Punjabi, Tamil or Telugu.
-- **Progress** lists your weakest topics first, with a button to practise that page again.
+- **Study plan.** Pick the day of your exam or viva, and the pages of your notes are shared over the days until then. Each day has pages to
+  go through, viva questions on them and mistakes to revise, and the last day is for a mock paper. If you miss a day, its pages move to
+  the days that are left. A page where you got less than half of the marks comes back. Below the plan are your weakest pages, each with a
+  button to practise it. The plan is worked out in the browser, so it uses no credits.
 - **Connector for AI agents.** An agent that supports MCP, the common way to give agents tools, can open notes, answer doubts, take a viva,
   mark it and list weak topics. See [Use it from an agent](#use-it-from-an-agent).
 
@@ -65,7 +69,7 @@ Sarvam's APIs. It is not an official Sarvam product.
 
 | Part | State |
 | --- | --- |
-| Typed PDFs, doubts, viva, quiz, translation, speech, progress | Working against the live Sarvam API |
+| Typed PDFs, doubts, viva, quiz, translation, speech, progress, study plan | Working against the live Sarvam API |
 | Mock paper | Working against the live Sarvam API; the spoken answers and time-up were tested with fake replies |
 | Revision notes | Working against the live Sarvam API, tried on six pages in English and Hindi |
 | Video lesson | Working against the live Sarvam API, tried on one Hindi lesson |
@@ -209,6 +213,7 @@ React + Vite ── /api ──> FastAPI
 - `backend/app/connector.py` offers the same features to AI agents over MCP. It shares the notes, the checks and the daily limit with the website.
 - `backend/app/store.py` keeps everything in memory. It is gone when the server restarts.
 - `frontend/src/cards.ts` and `Revise.tsx` keep every answered question for revision. Mistakes are due at once, right answers after 1, 3, 7, 16 and 35 days. This runs in the browser and makes no Sarvam calls. Mistakes can be printed.
+- `frontend/src/plan.ts` works out the study plan from the date, the pages and the answers so far. It calls no model.
 - `frontend/src/memory.ts` remembers the notes in the student's browser. A refresh brings back the work, even a running mock paper. After a server restart the notes are added again and the progress is kept, and text read from a scan is not paid for twice.
 - `backend/app/accounts.py` and `frontend/src/sync.ts` add optional accounts. Google confirms who the student is, and Postgres keeps the same records as the browser. Studying never waits for them. Only the first name, the Google ID and a hash of the sign-in are stored with the notes, and a student can delete everything.
 - `frontend/src/chats.ts` saves each chat in the browser. A student can reopen a past chat with its notes or start a new one. The start and the latest part of the open chat go with each question, so "but why?" is understood.
@@ -306,6 +311,8 @@ the live API. Everyone asks one doubt at the same moment, on an 8-core laptop:
 ## Limitations
 
 - A video lesson shows pages, titles and captions, not generated pictures or animation. Saving one takes as long as playing it.
+- The study plan shares out pages, not hours, and a long page counts the same as a short one. On a day with many pages, answers on half
+  of them finish the day, and the others then count as covered.
 - A mock paper takes 10 to 50 seconds to write. It can have fewer questions than planned when some fail the checks, and its
   marks are then lower than 20, 40 or 60. Marks are not a rank or a predicted exam score.
 - Prism and 105B can both be wrong. Checking lowers the chance of a bad citation or mark but does not remove it.

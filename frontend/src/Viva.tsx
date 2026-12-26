@@ -11,13 +11,14 @@ import { Words } from "./Words";
 
 interface Asked { q: Question; source: Source | null; answer: Answer | null; grade: Grade | null; followed: boolean }
 
-/** `practise` asks about one page again. It comes from the progress report. */
+/** `practise` asks about certain pages. It comes from the progress report and the study plan. */
 export function Viva({ doc, language, active, practise, saved, onScored }: {
-  doc: string; language: Language; active: boolean; practise: { page: number } | null; saved: Session["viva"]; onScored: () => void;
+  doc: string; language: Language; active: boolean; practise: { pages: number[] } | null; saved: Session["viva"]; onScored: () => void;
 }) {
   const [asked, setAsked] = useState<Asked[]>(() => saved.map((a) => ({ ...a, source: null })));
   const [at, setAt] = useState(Math.max(0, saved.length - 1));
   const [ended, setEnded] = useState(false);   // showing the result of the viva that the open question belongs to
+  const [within, setWithin] = useState<number[] | undefined>();   // the pages of this viva; all of them when not set
   const { busy, error, run } = useTask<"ask" | "follow" | "grade" | "source">();
   const current = asked[at];
   const id = current?.q.id;
@@ -27,7 +28,7 @@ export function Viva({ doc, language, active, practise, saved, onScored }: {
     setAsked((all) => [...all, { q, source: null, answer: null, grade: null, followed: false }]);
     setAt(asked.length); setEnded(false);
   }
-  const ask = (page?: number) => run("ask", async () => add(await api.ask(doc, language, page)));
+  const ask = (pages?: number[]) => run("ask", async () => { setWithin(pages); add(await api.ask(doc, language, pages)); });
   const grade = (qid: string) => run("grade", async () => {
     const g = await api.grade(doc, qid);
     const q = asked.find((a) => a.q.id === qid)?.q;
@@ -40,7 +41,7 @@ export function Viva({ doc, language, active, practise, saved, onScored }: {
 
   const handled = useRef(practise);
   useEffect(() => {
-    if (practise && practise !== handled.current) { handled.current = practise; void ask(practise.page); }
+    if (practise && practise !== handled.current) { handled.current = practise; void ask(practise.pages); }
   });
 
   const problem = error && <p role="alert" className="error inline">{error}</p>;
@@ -58,7 +59,7 @@ export function Viva({ doc, language, active, practise, saved, onScored }: {
   const round = all.find((r) => r.includes(current)) ?? [];
   const last = round === all[all.length - 1];
   if (ended) {
-    return <Ending of={round} busy={!!busy} problem={problem} onPractise={(page) => void ask(page)} onAgain={() => void ask()} onBack={() => setEnded(false)} />;
+    return <Ending of={round} busy={!!busy} problem={problem} onPractise={(page) => void ask([page])} onAgain={() => void ask()} onBack={() => setEnded(false)} />;
   }
   const full = mains(round) === ROUND;
   const number = mains(round.slice(0, round.indexOf(current) + 1));
@@ -120,7 +121,7 @@ export function Viva({ doc, language, active, practise, saved, onScored }: {
         )}
         {full || !last
           ? <button className={current.grade && (current.q.follow_up || current.followed) ? "dark" : "light"} onClick={() => setEnded(true)} disabled={!!busy}>See my result</button>
-          : <button className="light" onClick={() => void ask()} disabled={!!busy}>{busy === "ask" ? "Finding another…" : "Next question"}</button>}
+          : <button className="light" onClick={() => void ask(within)} disabled={!!busy}>{busy === "ask" ? "Finding another…" : "Next question"}</button>}
       </div>
     </>
   );
