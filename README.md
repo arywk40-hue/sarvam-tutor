@@ -19,7 +19,7 @@ These are screenshots of the real app. The spoken answers in them are a computer
 
 1. Open the [live link](https://sarvam-tutor.onrender.com) and press **Try sample notes**. No login and no PDF needed.
 2. Ask "overfitting kya hota hai?" and press the page number to see where the answer comes from.
-3. Open **Viva Mode**, answer one question aloud and see your marks.
+3. Press **New chat**, then **Face a viva**. Answer three questions, aloud or typed, and see your result.
 4. Go back to **Ask a doubt** and press **Call the tutor**.
 
 ## What it does
@@ -33,8 +33,9 @@ Upload a typed or scanned PDF, or paste a link to a website, research paper or G
   Background that the notes leave out is marked "Not in your notes". Choose a brief or detailed answer, and read it or
   hear it in 11 Indian languages, English included. If the notes don't cover a question at all, the
   app says so and answers from general knowledge.
-- **Viva Mode** asks a question aloud. You answer aloud, each expected point is marked against the page, and you get spoken
-  feedback and one follow-up on what you missed.
+- **Viva Mode** asks three questions from your notes. You answer aloud, or type if you have no microphone or sit in a library. Each
+  expected point is marked against the page, with spoken feedback and a follow-up on what you missed. At the end you see your score,
+  every point you left out with its page, and which page to practise.
 - **Quiz** gives up to five multiple-choice questions. A second model has to reach the same answer before you see one.
 - **Revise** keeps every question you have answered. Mistakes come back first, right answers come back later, and your mistakes can be printed.
   Quizzes and mock papers can also be limited to the pages you choose.
@@ -78,7 +79,7 @@ Sarvam's APIs. It is not an official Sarvam product.
 | Recording | Checked in Chromium with synthetic speech. Not yet checked with a real voice or in Safari |
 | Hosting | Live on Render from the `Dockerfile`. Opening a PDF, a Hindi doubt, speech and a spoken viva were checked on the live site |
 | Connector for AI agents | Working with a standard MCP client: opening notes, a Hinglish doubt, a viva question, marking and weak topics ran against the live Sarvam API. Also tried from Sarvam Cowork on the live site: its agent opened the sample notes, asked one viva question and marked a typed answer. Revision notes through the connector were only tested with fake replies |
-| Viva marking compared with our own marking | Planned |
+| Viva marking | Checked on 40 answers with known marks, see [Results](#results) |
 
 ## Set up
 
@@ -259,7 +260,21 @@ Later the same day we made the fact check stricter, after it let one wrong word 
 of the short PDF gave 45 of 50 on a right page, 43 of 50 with every page, 1 wrongly refused, 4 errors in 72 and a median of
 0.82 s. The long PDF was not rerun.
 
-**Viva marking.** _To be added after comparing the model's marks with our own hand marking._
+**Viva marking.** We wrote 40 answers to ten questions on the sample notes, so that the right marks were known before the run: complete answers,
+answers that leave points out, wrong answers, and answers in Hindi and English mixed. Together they have 96 points to mark (26 December 2026,
+live API, one run).
+
+| The answer | Marked as said | Marked as missed | "Couldn't judge", so not counted |
+| --- | --- | --- | --- |
+| states the point (48) | **47** | 0 | 1 |
+| leaves it out or gets it wrong (48) | 0 | **47** | 1 |
+
+The answers are clear and typed, the notes are short, and none of them is half right, so real spoken answers will be harder. The marks were not compared
+with a teacher's. The answers are in `eval/viva_answers.jsonl` and every mark is in `eval/results/viva.json`. To run it again, which spends credits:
+
+```bash
+(cd backend && .venv/bin/python ../eval/bench_viva.py)
+```
 
 ## Scaling
 
