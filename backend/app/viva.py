@@ -30,6 +30,7 @@ class Draft(Strict):
 
 class Point(Source):
     point: str
+    left: float | None = None  # the edge of its paragraph, where the number of the point goes
 
 
 class Question(BaseModel):

@@ -7,6 +7,7 @@ Coordinates are PDF points with the origin at the page's top-left, the same as P
 import functools
 import re
 import threading
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -130,10 +131,14 @@ def passages(page: Page) -> list[Passage]:
 _LOOSE = re.compile(r"[\s\-\u00ad]+")  # line breaks and hyphens differ between the page and our clean text
 
 
+def _tight(text: str) -> str:
+    return _LOOSE.sub("", unicodedata.normalize("NFKC", text))  # some fonts write "fi" as one letter
+
+
 @one_at_a_time
 def lines_of(data: bytes, number: int, block: BBox, sentence: str) -> list[BBox]:
     """The lines on the page that hold one sentence of a block. The whole block when they cannot be found, as on a scan."""
-    wanted = _LOOSE.sub("", sentence)
+    wanted = _tight(sentence)
     if not wanted:
         return [block]
     with pymupdf.open(stream=data, filetype="pdf") as doc:
@@ -142,7 +147,7 @@ def lines_of(data: bytes, number: int, block: BBox, sentence: str) -> list[BBox]
                  if x0 - 1 <= (w[0] + w[2]) / 2 <= x1 + 1 and y0 - 1 <= (w[1] + w[3]) / 2 <= y1 + 1]
     text, ends = "", []
     for w in words:
-        text += _LOOSE.sub("", w[4])
+        text += _tight(w[4])
         ends.append(len(text))
     start = text.find(wanted)
     if start < 0:

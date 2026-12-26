@@ -39,3 +39,10 @@ def test_the_whole_block_is_shown_when_the_sentence_is_not_there():
     data = page_of(FIRST)
     block = extract_pages(data, 5)[0].blocks[0].bbox
     assert lines_of(data, 1, block, "Something else.") == [block] and lines_of(data, 1, block, " ") == [block]
+
+
+def test_letters_that_the_font_joins_are_found():
+    data = page_of(f"The first fixation differs. {THIRD}")
+    block = extract_pages(data, 5)[0].blocks[0].bbox
+    whole = lines_of(data, 1, block, "The first fixation differs.")
+    assert lines_of(data, 1, block, "The \ufb01rst \ufb01xation di\ufb00ers.") == whole != [block]

@@ -616,6 +616,7 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
     def pinpoint(doc: Document, q: Question) -> Question:
         """Each point gets the lines of its own sentence, so that the page can show which ones were said."""
         for p in q.points:
+            p.left = p.boxes[0][0]
             p.boxes = lines_of(doc.data, p.page, p.boxes[0], p.quote)
         return q
 
