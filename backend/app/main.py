@@ -17,6 +17,7 @@ from app.accounts import DAYS, Accounts, Person
 from app.awake import keep_awake
 from app.clips import MAX_FILE_MB, cut
 from app.config import ROOT, Settings, load_settings
+from app.connector import connector, routes
 from app.errors import AppError
 from app.formulas import plain, spoken
 from app.limits import Limits, cost
@@ -144,12 +145,15 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
     limits = Limits(settings.requests_per_minute, settings.requests_per_day)
     clip_limits = Limits(0, settings.clips_per_day)
     call_limits = Limits(0, settings.calls_per_day)
+    agents = connector(sarvam, store, limits, settings)  # for agents such as Sarvam Cowork
+    agent_routes = routes(agents)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         to_thread.current_default_thread_limiter().total_tokens = settings.threads
         visits = asyncio.create_task(keep_awake(settings.public_url)) if settings.public_url else None
-        yield
+        async with agents.session_manager.run():
+            yield
         if visits:
             visits.cancel()
         accounts.close()
@@ -621,6 +625,8 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
     @app.get("/api/documents/{doc_id}/report")
     async def progress(doc_id: str) -> list[dict]:
         return report(store.get(doc_id))
+
+    app.router.routes.extend(agent_routes)  # /mcp
 
     if SITE.is_dir():  # one server for the API and the built frontend
         app.mount("/", StaticFiles(directory=SITE, html=True))

@@ -49,6 +49,7 @@ flowchart LR
     API -- "website, paper or GitHub link" --> Web["Public web"]
     Queue --> Write & Check & Embed
     Study --> Voice & More
+    Helper["The student's AI agent"] -- "/mcp" --> API
     API -- "asks for the address of one call" --> Agent
     UI <-- "speech, during a call" --> Agent
 ```
@@ -95,6 +96,7 @@ sequenceDiagram
 | Notes are kept in memory, not in a database | Simple and fast, and nothing is stored for long | Only one server can run, and a restart clears it |
 | The browser keeps its own copy | Survives a restart without an account | Progress stays on one device for guests |
 | Accounts are optional and only sync that copy | Anyone can try the app at once, and studying goes on if the database is away | Two devices that were offline can disagree about progress |
+| Agents get the same features through one more address, without a sign-in | An agent gets the same checks and page numbers as the website | Agents share one limit per minute and the daily limit |
 | Calls to Sarvam wait in a queue | A crowd waits instead of getting errors | Some answers take over a minute at peak |
 
 ### Growing
@@ -128,6 +130,7 @@ flowchart TD
     main --> features
     main --> clips["clips.py<br/>cuts class recordings"] --> sarvam
     main --> web["web.py, github.py<br/>links to notes"]
+    main --> connector["connector.py<br/>tools for AI agents"] --> features
     subgraph features["Features"]
         paper["paper.py"] --> quiz["quiz.py"]
         paper --> viva["viva.py"]
@@ -267,6 +270,7 @@ Paths that start with a slash alone, such as `/scan`, come after `/api/documents
 | `POST /papers`, then `/start`, `/hand-in`, `/again` | A mock paper |
 | `POST /lessons`, `POST /summaries` | A video lesson, one-page revision notes |
 | `GET /report` | Progress for each page |
+| `POST /mcp` (the whole path) | Tools for AI agents. Each request stands alone |
 
 Errors always look like `{"error": {"code": "...", "message": "..."}}`. The message is written for the student.
 

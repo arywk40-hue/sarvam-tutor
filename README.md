@@ -54,6 +54,8 @@ Upload a typed or scanned PDF, or paste a link to a website, research paper or G
 - Doubts, lessons, viva, quiz and mock paper all work in the language you pick: English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi,
   Odia, Punjabi, Tamil or Telugu.
 - **Progress** lists your weakest topics first, with a button to practise that page again.
+- **Connector for AI agents.** An agent that supports MCP, the common way to give agents tools, can open notes, answer doubts, take a viva,
+  mark it and list weak topics. See [Use it from an agent](#use-it-from-an-agent).
 
 Built for the Sarvam Year-End Hackathon 2026, track **Learn a New Skill**. This is an independent project that uses
 Sarvam's APIs. It is not an official Sarvam product.
@@ -75,6 +77,7 @@ Sarvam's APIs. It is not an official Sarvam product.
 | Scanned PDFs | Working against the live Sarvam API, tried on a clean two-page scan and one handwritten page with formulas |
 | Recording | Checked in Chromium with synthetic speech. Not yet checked with a real voice or in Safari |
 | Hosting | Live on Render from the `Dockerfile`. Opening a PDF, a Hindi doubt, speech and a spoken viva were checked on the live site |
+| Connector for AI agents | Working with a standard MCP client: opening notes, a Hinglish doubt, a viva question, marking and weak topics ran against the live Sarvam API. Not yet tried from Sarvam Cowork |
 | Viva marking compared with our own marking | Planned |
 
 ## Set up
@@ -140,6 +143,18 @@ requests a minute and everyone together to 1,500 a day. Change that with `REQUES
 Dubbing costs ₹40 a minute, so the server cuts each recording itself and allows five clips a day (`CLIPS_PER_DAY`).
 Calls cost ₹3.50 a minute. They end after three minutes, and there are ten a day (`CALLS_PER_DAY`).
 
+### Use it from an agent
+
+The server is also an MCP server. In your agent's settings, add a custom MCP server with this address and no sign-in:
+
+```text
+https://sarvam-tutor.onrender.com/mcp
+```
+
+Then ask, for example: "Open the notes in this link and take my viva in Hindi, one question at a time." The agent has six tools: `open_notes`,
+`ask_notes`, `ask_viva_question`, `mark_viva_answer`, `write_revision_notes` and `show_weak_topics`. The expected points of a viva
+question stay on the server until the student has answered, so the agent can't give them away. Scanned PDFs have to be added on the website.
+
 ## Architecture
 
 [DESIGN.md](DESIGN.md) has the high-level and low-level design with diagrams.
@@ -186,6 +201,7 @@ React + Vite ── /api ──> FastAPI
   knowledge is kept only if Prism takes it to be correct and the notes don't say the opposite. If the model gives a wrong passage number, our code tries the closest passage too, and Prism must still approve it.
 - Prism marks each viva point as covered, partial or missed. Our code works out the score and writes the feedback. If
   Prism has no clear favourite, the point is shown as "Couldn't judge" and left out of the score.
+- `backend/app/connector.py` offers the same features to AI agents over MCP. It shares the notes, the checks and the daily limit with the website.
 - `backend/app/store.py` keeps everything in memory. It is gone when the server restarts.
 - `frontend/src/cards.ts` and `Revise.tsx` keep every answered question for revision. Mistakes are due at once, right answers after 1, 3, 7, 16 and 35 days. This runs in the browser and makes no Sarvam calls. Mistakes can be printed.
 - `frontend/src/memory.ts` remembers the notes in the student's browser. A refresh brings back the work, even a running mock paper. After a server restart the notes are added again and the progress is kept, and text read from a scan is not paid for twice.
