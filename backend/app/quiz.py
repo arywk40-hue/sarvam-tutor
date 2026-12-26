@@ -71,7 +71,7 @@ def write_mcq(sarvam: Sarvam, page: Page, language: Language, asked: list[str], 
         check_numbers([d.passage], cited)
         options = [o.strip() for o in (d.correct, *d.wrong)]
         check_new(d.question, asked)
-        check_subject(f"{d.question} {d.explanation}")
+        check_subject(" ; ".join([d.question, d.explanation, d.correct, *d.wrong]))
         if "\n" in d.question.strip() or any(LABEL.match(o) for o in options):
             raise Rejected("Write options as plain text without letters, and do not repeat them in the question.")
         if len({o.casefold() for o in options}) < 4:

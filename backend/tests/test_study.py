@@ -295,3 +295,10 @@ def test_translate_request():
     seen = {}
     s = real(text=SimpleNamespace(translate=lambda **kw: seen.update(kw) or SimpleNamespace(translated_text="ok")))
     assert s.translate("x", "en-IN", "ta-IN") == "ok" and seen["model"] == "mayura:v1"
+
+
+def test_quiz_options_do_not_mention_the_passage():
+    """Seen live as a wrong option: "To remove all weights from the passage"."""
+    slip = {**GOOD_MCQ, "wrong": ["Weights are removed from the passage", *GOOD_MCQ["wrong"][1:]]}
+    s = FakeSarvam(slip, GOOD_MCQ)
+    assert write_quiz(s, notes(), "en", [])[0].question == GOOD_MCQ["question"] and len(s.calls) == 2
