@@ -24,6 +24,7 @@ class Meaning(Strict):
     topics: list[str] = Field(default_factory=list, max_length=6)
     first_page: int = 0
     last_page: int = 0
+    pages: list[int] = Field(default_factory=list)  # read from the message by named_pages, never asked of the model
     detail: bool = False
     wrote: Language = "en"
     asked_language: Language | Literal[""] = ""
@@ -115,6 +116,22 @@ def named_page(message: str, numbers: list[int]) -> int:
     return found.pop() if len(found) == 1 and found <= set(numbers) else 0
 
 
+WORD = r"(?:pages?|pg|slides?|पेज|पृष्ठ)"
+NUMBER = r"\d{1,3}(?!\d|\s*(?:marks?|examples?|questions?|points?|lines?)\b)"
+RANGE, AND = r"(?:to|till|se|से|-|–)", r"(?:,\s*(?:and|aur|और)|,|and|aur|और|&)"
+PAGES = re.compile(rf"{WORD}\s*{NUMBER}(?:\s*(?:{RANGE}|{AND})\s*(?:{WORD}\s*)?{NUMBER})+", re.I)
+
+
+def named_pages(message: str, numbers: list[int]) -> list[int]:
+    """Several pages a message names, such as "pages 2, 6 and 7" or "page 2 se 5 tak". The model only gives a first and a last page."""
+    found: set[int] = set()
+    for part in PAGES.findall(message):
+        for run in re.split(AND, part, flags=re.I):
+            ends = [int(n) for n in re.findall(r"\d+", run)]
+            found.update(range(min(ends), max(ends) + 1) if ends else ())
+    return sorted(found & set(numbers))
+
+
 def wants_teaching(sarvam: Sarvam, message: str) -> bool:
     """A second opinion before a message is treated as small talk, so that a real question is never brushed aside."""
     picked = sarvam.choose({"message": message}, {"kind": ("What is this message from a student?", {
@@ -157,12 +174,14 @@ def understand(sarvam: Sarvam, notes: Notes, message: str, earlier: list[tuple[s
             first = last = 0
         if one := named_page(message, numbers):
             first = last = one
+        if several := named_pages(message, numbers):
+            first, last = several[0], several[-1]
         if m.wrote != "en" and is_english(sarvam, message):
             m = m.model_copy(update={"wrote": "en"})
         if m.chat and wants_teaching(sarvam, message):
             m = m.model_copy(update={"kind": "question", "question": message})
         if m.chat and not m.reply.strip():
             raise Rejected(f'kind is "{m.kind}", so write the reply to the student. If there is something to teach, choose another kind.')
-        return m.model_copy(update={"question": m.question.strip() or message, "first_page": first, "last_page": last,
+        return m.model_copy(update={"question": m.question.strip() or message, "first_page": first, "last_page": last, "pages": several,
                                     "topics": [t for t in m.topics if t.strip()][:4]})
     return write(sarvam, SYSTEM, user, "understand", SCHEMA, Meaning, accept) or Meaning(question=message)

@@ -23,6 +23,7 @@ Mode = Literal["brief", "detailed"]
 Style = Literal["text", "bullet", "step"]
 NEAR_COPY = 0.5  # share of words in common
 SOUND = 0.5  # Prism's probability that a statement from general knowledge is correct
+NAMED = 6  # an answer can say something about each of this many pages
 MAX_NOTES_CHARS = 36_000  # Prism reads at most 32K tokens, and Indian scripts use more tokens per character
 
 
@@ -244,7 +245,7 @@ def answer_doubt(sarvam: Sarvam, notes: Notes, question: str, language: Language
         return Doubt(question=question, language=language, mode=mode, found=True, statements=[Statement(text=reply, origin="chat")])
 
     if meant.kind == "overview" or meant.first_page:
-        pages = notes.whole(meant.first_page, meant.last_page)
+        pages = notes.whole(meant.first_page, meant.last_page, meant.pages)
     else:
         pages = notes.search(question, meant.question, " ".join(meant.topics))
     cited, text = number(pages, MAX_NOTES_CHARS)
@@ -267,6 +268,13 @@ def answer_doubt(sarvam: Sarvam, notes: Notes, question: str, language: Language
             sent_back = True
             raise Rejected(f"You stopped at page {reached}, but the notes go on to page {end}. Write 6 to 9 statements again. Group the "
                            "main ideas so that they reach from the first page to the last, and cite the passage of each.")
+        shown = {cited[n].page for n in proof.values()}
+        skipped = [p for p in pages if p.number not in shown] if 1 < len(meant.pages) <= NAMED else []
+        if skipped and proof and not sent_back:
+            sent_back = True
+            raise Rejected(f"The student asked about each of these pages, but nothing cites "
+                           + "; ".join(f'page {p.number} ("{" ".join(p.text.split()[:12])}")' for p in skipped)
+                           + ". Write the answer again with one or two statements from every page, and cite the passage of each.")
         rest = {i: t for i, t in said.items() if i not in proof}
         joint = in_notes(sarvam, rest, text) if cited else set()
         # The notes may say it in words and leave the formula out. Then the words keep their page and only the formula is marked as added.

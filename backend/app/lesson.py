@@ -69,7 +69,7 @@ def write_lesson(sarvam: Sarvam, notes: Notes, topic: str, language: Language) -
     if topic not in topics(notes):  # the student's own words, such as "explain the whole chapter"
         meant = understand(sarvam, notes, f"Make a lesson: {topic}", [])
         asked = meant.question
-        pages = notes.whole(meant.first_page, meant.last_page) if meant.kind == "overview" or meant.first_page else notes.search(topic, asked)
+        pages = notes.whole(meant.first_page, meant.last_page, meant.pages) if meant.kind == "overview" or meant.first_page else notes.search(topic, asked)
     cited, text = number(pages, MAX_NOTES_CHARS)
     if not cited:
         return nothing
@@ -98,13 +98,20 @@ SKIP = re.compile(r"^(?:abstract|summary|exercises?|questions?|activity|referenc
 TITLE = re.compile(r"\b(?:notes|slides|handout)$", re.I)  # the name of the whole document is not a topic
 
 
+def heading(title: str | None) -> str:
+    """A heading of the notes as the name of a topic. Empty when it is not one."""
+    t = NUMBERING.sub("", " ".join((title or "").split())).strip(" .:-?")
+    if t[-1:].isdigit() or re.search(r"[_|]", t) or not 2 <= len(t.split()) <= 7 or len(t) > 60 or SKIP.match(t) or TITLE.search(t) or sum(c.isalpha() or c.isspace() for c in t) <= .85 * len(t):
+        return ""
+    return t.capitalize() if t.isupper() else t
+
+
 def topics(notes: Notes) -> list[str]:
     """Headings from the notes, as ideas for a lesson. Finding them costs nothing."""
     found: dict[str, str] = {}
     for part in notes.parts:
-        t = NUMBERING.sub("", " ".join((part.title or "").split())).strip(" .:-?")
-        if not t[-1:].isdigit() and not re.search(r"[_|]", t) and 2 <= len(t.split()) <= 7 and len(t) <= 60 and not SKIP.match(t) and not TITLE.search(t) and sum(c.isalpha() or c.isspace() for c in t) > .85 * len(t):
-            found.setdefault(t.casefold(), t.capitalize() if t.isupper() else t)
+        if t := heading(part.title):
+            found.setdefault(t.casefold(), t)
     names = list(found.values())
     step = max(1, len(names) / TOPICS)
     return [names[int(i * step)] for i in range(min(TOPICS, len(names)))]

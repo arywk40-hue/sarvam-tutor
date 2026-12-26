@@ -119,9 +119,18 @@ def tidy(latex: str) -> str:
     return re.sub(r" {2,}", " ", out).strip()
 
 
+WORDS = re.compile(r"[A-Za-z]{3,}(?:[ -]+[A-Za-z]{2,})+|[A-Za-z]{5,}")
+
+
+def _span(m: re.Match) -> str:
+    """Hindi answers sometimes put English terms between dollar signs. "Decision tree" is words, not a product of letters."""
+    inner = tidy(m[1]).strip()
+    return m[1].strip() if WORDS.fullmatch(m[1].strip()) and m[1].strip().casefold() not in GREEK.values() else f"${inner}$"
+
+
 def display(text: str, formula: str) -> tuple[str, str]:
     """A statement and the formula under it, without showing the same thing twice."""
-    text, formula = MATH.sub(lambda m: f"${tidy(m[1]).strip()}$", text), tidy(sane(formula)).strip()
+    text, formula = MATH.sub(_span, text), tidy(sane(formula)).strip()
     text = re.sub(r"\$\s+(?=[.,;:?!](?:\s|$))", "$", text)
     if not RELATION.search(formula):  # one symbol, or words, does not deserve a line of its own
         return text, ""

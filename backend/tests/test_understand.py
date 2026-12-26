@@ -6,7 +6,7 @@ from app.errors import AppError
 from app.pdf import extract_pages
 from app.search import Notes
 from app.tutor import answer_doubt, without_aside
-from app.understand import named_page, outline, understand
+from app.understand import named_page, named_pages, outline, understand
 from tests.fakes import GOOD_ANSWER, PAGE_1, FakeSarvam, make_pdf
 
 FILLER = "Photosynthesis happens in green leaves and needs light."
@@ -44,6 +44,24 @@ def test_a_named_page_is_the_one_that_is_read():
     ask(sarvam, "page 3 samjhao", texts)
     sent = sarvam.calls[0][1]["content"]
     assert "Leaf 3." in sent and "Leaf 4." not in sent
+
+
+@pytest.mark.parametrize("message, wanted", [
+    ("Explain pages 2, 6 and 7 from the basics", [2, 6, 7]), ("explain pages 2 to 5", [2, 3, 4, 5]), ("pages 3-5, 8", [3, 4, 5, 8]),
+    ("page 2 se 5 tak samjhao", [2, 3, 4, 5]), ("page 3 aur page 8 samjhao", [3, 8]), ("पेज 2 और 4 समझाओ", [2, 4]), ("slides 4 & 5", [4, 5]),
+    ("pages 11, 12 and 40", [11, 12]), ("page 3 samjhao", []), ("page 3 and 2 examples", []), ("page 4, 5 marks answer", []), ("2 and 5", []),
+])
+def test_several_named_pages_are_read_exactly(message, wanted):
+    assert named_pages(message, list(range(1, 13))) == wanted
+
+
+def test_pages_between_the_named_ones_are_left_out():
+    texts = [f"{FILLER} Leaf {i}." for i in range(1, 13)]
+    sarvam = meaning(kind="overview", first_page=2, last_page=7)
+    ask(sarvam, "Explain pages 2, 6 and 7", texts)
+    sent = sarvam.calls[0][1]["content"]
+    assert all(f"Leaf {i}." in sent for i in (2, 6, 7)) and not any(f"Leaf {i}." in sent for i in (3, 4, 5, 8))
+    assert any("nothing cites page" in m["content"] for call in sarvam.calls[1:] for m in call)   # the first draft skipped pages
 
 
 def test_a_page_that_does_not_exist_is_ignored():

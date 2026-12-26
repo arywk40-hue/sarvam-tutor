@@ -1,6 +1,6 @@
 import pytest
 
-from app.formulas import plain
+from app.formulas import display, plain
 
 
 @pytest.mark.parametrize("latex, shown", [
@@ -25,3 +25,8 @@ def test_other_text_is_left_alone(text):
 @pytest.mark.parametrize("broken", [r"\frac{1}{", r"$\sum_{i", "\\", r"\left(", "}{", r"\begin{matrix} 1 & 2 \\ 3 & 4 \end{matrix}", r"\frac" * 200, "{" * 3000])
 def test_damaged_formulas_do_not_break_the_app(broken):
     assert "\\" not in plain(broken)
+
+
+def test_terms_between_dollar_signs_are_shown_as_words():
+    assert display("$Decision tree$ और $k$-fold $Cross-validation$ में $MSE$ और $alpha$", "")[0] == "Decision tree और $k$-fold Cross-validation में $MSE$ और $\\alpha$"
+    assert display("The line $y = w x + b$ has a slope $w$.", "")[0] == "The line $y = w x + b$ has a slope $w$."

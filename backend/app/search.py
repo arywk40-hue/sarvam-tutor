@@ -137,9 +137,9 @@ class Notes:
                  if len(name) > 2 and len(ids) <= HEADING_PARTS and f" {name} " in q for i in sorted(ids)]
         return list(dict.fromkeys(found))[:NAMED_KEEP]
 
-    def whole(self, first: int = 0, last: int = 0) -> list[Page]:
+    def whole(self, first: int = 0, last: int = 0, only: list[int] | None = None) -> list[Page]:
         """The notes from start to end, or the named pages, for a question about all of it."""
-        pages = [p for p in self.pages if p.blocks and (not first or first <= p.number <= last)]
+        pages = [p for p in self.pages if p.blocks and (not first or first <= p.number <= last) and (not only or p.number in only)]
         return spread(pages, WHOLE_CHARS)
 
     def search(self, *wordings: str) -> list[Page]:
