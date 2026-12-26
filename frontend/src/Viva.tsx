@@ -140,7 +140,7 @@ function Ending({ of, busy, problem, onPractise, onAgain, onBack }: {
         <h1 ref={top} tabIndex={-1}>{r.score === null ? "No answers to mark yet" : r.score === 0 ? "Not there yet" : `You explained ${Math.round(r.score * 100)}% of it`}</h1>
         <p className="lede">{r.score === null ? "Go back and answer at least one question to get a result."
           : r.missed.length ? "Say these points next time, and you have a complete answer."
-          : "Every point was there."}{r.score !== null && open > 0 && ` ${open === 1 ? "One question was" : `${open} questions were`} not answered and does not count.`}</p>
+          : "Every point was there."}{r.score !== null && open > 0 && (open === 1 ? " One question was not answered, so it does not count." : ` ${open} questions were not answered, so they do not count.`)}</p>
         {r.missed.length > 0 && (
           <ul className="leftout" lang={of[0].q.language}>
             {r.missed.map((m, i) => <li key={i}><Words of={m.point} /> <span className="cite" lang="en">Page {m.page}</span></li>)}
