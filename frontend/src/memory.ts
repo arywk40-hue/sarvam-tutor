@@ -1,15 +1,15 @@
 import { api, lost, type Doc, type Language, type Progress, type ReadPage, type Session, type Summary } from "./api";
 import { addCards, type Card, type NewCard } from "./cards";
 import { chatOf, removeChatsOf } from "./chats";
-import { erase, eraseEverywhere, load, read, save, write } from "./disk";
+import { erase, eraseEverywhere, keysHere, load, read, save, write } from "./disk";
 import type { Plan } from "./plan";
-import { mergeProgress } from "./progress";
+import { joinDevices, mergeProgress, type ByDevice } from "./progress";
 import { fromAccount } from "./sync";
 
 /** What this browser remembers, so a refresh or a server restart does not lose the student's place.
  *  The small facts are in localStorage. The PDF is in IndexedDB, to add it again if the server forgot it.
  *  One set of notes is open at a time. The others are put away under their id, each with its own progress. */
-interface Kept { id: string; name: string; url: string; mode: string; language: Language; chat?: string; earlier: Progress[]; latest: Progress[]; plan?: Plan }
+interface Kept { id: string; name: string; url: string; mode: string; language: Language; chat?: string; earlier: Progress[]; latest: Progress[]; others?: ByDevice; plan?: Plan }
 const KEY = "sarvam-tutor", DRAFT = "sarvam-tutor-paper", CARDS = "sarvam-tutor-cards", NOTES = "sarvam-tutor-notes";
 const OPEN = [KEY, DRAFT, CARDS, NOTES], AWAY = "sarvam-tutor:", MOST = 8;   // sets of notes that are kept
 
@@ -19,11 +19,11 @@ export function kept(): Kept | null {
   return k && /^[0-9a-f]{32}$/.test(k.id) && Array.isArray(k.earlier) && Array.isArray(k.latest) ? k : null;
 }
 /** Progress from before a restart. Another tab may have opened other notes since. */
-export const earlierProgress = (doc: string) => { const k = kept(); return k?.id === doc ? k.earlier : null; };
+export const earlierProgress = (doc: string) => { const k = kept(); return k?.id === doc ? mergeProgress(k.earlier, ...Object.values(k.others ?? {})) : null; };
 export const keep = (part: Partial<Kept>) => { const k = kept(); if (k) write(KEY, { ...k, ...part }); };
 
 /** All answers on these notes so far, one row for each page. It needs no server. */
-export const progressOf = (doc: string) => { const k = kept(); return k?.id === doc ? mergeProgress(k.earlier, k.latest) : []; };
+export const progressOf = (doc: string) => { const k = kept(); return k?.id === doc ? mergeProgress(k.earlier, k.latest, ...Object.values(k.others ?? {})) : []; };
 export function planOf(doc: string): Plan | null {
   const k = kept();
   return k?.id === doc && k.plan && Array.isArray(k.plan.topics) && Array.isArray(k.plan.done) ? k.plan : null;
@@ -48,43 +48,58 @@ export function takeOut(id: string): boolean {
 async function clearOut(id: string) {
   write(AWAY + id, null);
   for (const kind of ["notes", "pdf", "read"]) await eraseEverywhere(`${kind}:${id}`);
+  await erase(`work:${id}`);
   await removeChatsOf(id);
 }
 /** Another device forgot these notes. Their chats are deleted one by one. */
 export async function removeNotesHere(id: string) {
   write(AWAY + id, null);
-  await erase(`pdf:${id}`); await erase(`read:${id}`);
+  await erase(`pdf:${id}`); await erase(`read:${id}`); await erase(`work:${id}`);
 }
 
+/** Names this browser among the student's devices. It says nothing about them. */
+const DEVICE = "sarvam-tutor-device";
+function device(): string {
+  const known = read<string>(DEVICE);
+  if (known) return known;
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, "0")).join("");
+  write(DEVICE, id);
+  return id;
+}
 /** Everything small about one set of notes, as an account keeps it. The open chat, tab and language belong to one device. */
-export interface Bundle { id: string; open: boolean; content: { name: string; url: string; language: Language; earlier: Progress[]; latest: Progress[]; cards: Card[]; summary: Summary | null; plan?: Plan } }
+export interface Bundle { id: string; open: boolean; content: { name: string; url: string; language: Language; progress: ByDevice; cards: Card[]; summary: Summary | null; plan?: Plan } }
 export function bundles(): Bundle[] {
   const pack = (values: unknown[], open: boolean): Bundle | null => {
     const [k, , cards, notes] = values as [Kept | null, unknown, { doc: string; cards: Card[] } | null, { doc: string; notes: Summary } | null];
-    return k && { id: k.id, open, content: { name: k.name, url: k.url, language: k.language, earlier: k.earlier, latest: k.latest, plan: k.plan,
+    return k && { id: k.id, open, content: { name: k.name, url: k.url, language: k.language, plan: k.plan,
+      progress: joinDevices(k.others ?? {}, k.earlier.length + k.latest.length ? { [device()]: mergeProgress(k.earlier, k.latest) } : {}),
       cards: cards?.doc === k.id ? cards.cards : [], summary: notes?.doc === k.id ? notes.notes : null } };
   };
-  let away: string[] = [];
-  try { away = Object.keys(localStorage).filter((key) => key.startsWith(AWAY)); } catch { /* no storage */ }
+  const away = keysHere(AWAY);
   return [pack(kept() ? OPEN.map((key) => read(key)) : [null], true), ...away.map((key) => pack(read<{ values: unknown[] }>(key)?.values ?? [null], false))]
     .filter((b): b is Bundle => !!b);
 }
-export function putBundle(id: string, { cards, summary, ...facts }: Bundle["content"], at: number) {
+export function putBundle(id: string, { cards, summary, progress, ...facts }: Bundle["content"], at: number) {
   const open = kept(), mine = open?.id === id, old = mine ? OPEN.map((key) => read(key)) : read<{ values: unknown[] }>(AWAY + id)?.values;
-  const k: Kept = { mode: "doubts", ...(old?.[0] as Kept | undefined), ...facts, plan: facts.plan, id };   // a plan deleted on another device goes here too
+  const { [device()]: _mine, ...others } = progress ?? {};   // what was done here is already here
+  const k: Kept = { mode: "doubts", earlier: [], latest: [], ...(old?.[0] as Kept | undefined), ...facts, others, plan: facts.plan, id };   // a plan deleted on another device goes here too
   if (mine) k.language = open.language;
   const values = [k, old?.[1] ?? null, cards.length ? { doc: id, cards } : null, summary && { doc: id, notes: summary }];
   if (mine) OPEN.forEach((key, i) => write(key, values[i])); else write(AWAY + id, { at, values });
+}
+/** The same exam planned on two devices: a page covered on either one is covered. */
+function joinPlans(theirs?: Plan, ours?: Plan): Plan | undefined {
+  if (!theirs || !ours || theirs.ready !== ours.ready) return theirs ?? ours;
+  return { ...theirs, done: [...new Set([...theirs.done, ...ours.done])].sort((a, b) => a - b), days: Math.max(theirs.days, ours.days) };
 }
 /** Both devices were used: their progress, and the questions to revise of both. */
 export function joinNotes(theirs: Bundle["content"], ours: Bundle["content"]): Bundle["content"] {
   const cards = new Map(ours.cards.map((c) => [c.id, c]));
   for (const c of theirs.cards) if (c.step >= (cards.get(c.id)?.step ?? 0)) cards.set(c.id, c);
-  return { ...theirs, cards: [...cards.values()].sort((a, b) => a.due - b.due), summary: theirs.summary ?? ours.summary, plan: theirs.plan ?? ours.plan };
+  return { ...theirs, cards: [...cards.values()].sort((a, b) => a.due - b.due), summary: theirs.summary ?? ours.summary, progress: joinDevices(theirs.progress ?? {}, ours.progress), plan: joinPlans(theirs.plan, ours.plan) };
 }
 async function onlyTheLatest() {
-  let away: { id: string; at: number }[] = [];
-  try { away = Object.keys(localStorage).filter((key) => key.startsWith(AWAY)).map((key) => ({ id: key.slice(AWAY.length), at: read<{ at: number }>(key)?.at ?? 0 })); } catch { /* no storage */ }
+  const away = keysHere(AWAY).map((key) => ({ id: key.slice(AWAY.length), at: read<{ at: number }>(key)?.at ?? 0 }));
   for (const { id } of away.sort((a, b) => b.at - a.at).slice(MOST - 1)) await clearOut(id);
 }
 
@@ -140,8 +155,19 @@ export function summaryOf(doc: string): Summary | null {
 }
 export const keepSummary = (doc: string, notes: Summary) => { if (kept()?.id === doc) write(NOTES, { doc, notes }); };
 
-const listeners = new Set<(doc: Doc) => void>();
-export const onNotesAgain = (f: (doc: Doc) => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+/** Vivas, quizzes and papers live on the server, which forgets. After each change a sealed copy is kept here.
+ *  Several changes in a row are fetched together. */
+const waiting = new Map<string, number>();
+lost.worked = (id) => {
+  clearTimeout(waiting.get(id));
+  waiting.set(id, window.setTimeout(() => {
+    waiting.delete(id);
+    void api.work(id).then(async (b) => { const work = await b.arrayBuffer(); if (kept()?.id === id || read(AWAY + id)) await save(`work:${id}`, work); }, () => {});
+  }, 400));
+};
+
+const listeners = new Set<(doc: Doc, restored: boolean) => void>();
+export const onNotesAgain = (f: (doc: Doc, restored: boolean) => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 
 let adding: Promise<boolean> | null = null;   // several requests can find out at once that the notes are gone
 async function addAgain(id: string): Promise<boolean> {
@@ -152,8 +178,11 @@ async function addAgain(id: string): Promise<boolean> {
   let doc = await (data ? api.upload(new File([data], k.name, { type: "application/pdf" }), id) : api.link(k.url, id));
   const pages = doc.scanned_pages ? await load<ReadPage[]>(`read:${id}`) ?? await fromAccount<ReadPage[]>(`read:${id}`) : null;
   if (pages?.length) doc = await api.putRead(id, pages).catch(() => doc);
-  keep({ earlier: mergeProgress(k.earlier, k.latest), latest: [] });
-  listeners.forEach((f) => f(doc));
+  const work = await load<ArrayBuffer>(`work:${id}`);
+  const restored = !!work?.byteLength && await api.putWork(id, work).then((r) => r.restored, () => false);
+  if (restored) await keepProgress(id);   // the server knows these marks again, so they must not count twice
+  else keep({ earlier: mergeProgress(k.earlier, k.latest), latest: [] });
+  listeners.forEach((f) => f(doc, restored));
   return true;
 }
 lost.recover = (id) => (adding ??= addAgain(id).finally(() => { adding = null; }));

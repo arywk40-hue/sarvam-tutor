@@ -57,9 +57,16 @@ export async function readError(r: Response): Promise<ApiError> {
 }
 
 /** Set by memory.ts: adds notes back that the server has lost. False when this browser has no copy. */
-export const lost = { recover: async (_doc: string) => false, answer: async (_doc: string, _id: string) => false };
+export const lost = { recover: async (_doc: string) => false, answer: async (_doc: string, _id: string) => false, worked: (_doc: string) => {} };
+/** A viva, quiz, lesson or paper changed on the server. */
+const WORK = /^\/documents\/([0-9a-f]{32})\/(?:questions|quiz|papers|lessons|summaries)\b/;
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
+  const reply = await recovering(path, init), work = init?.method === "POST" && WORK.exec(path);
+  if (work) lost.worked(work[1]);
+  return reply;
+}
+async function recovering(path: string, init?: RequestInit): Promise<Response> {
   try { return await once(path, init); }
   catch (e) {
     const [, doc, id] = /^\/documents\/([0-9a-f]{32})(?:\/doubts\/([0-9a-f]{32})\/)?/.exec(path) ?? [];
@@ -116,6 +123,9 @@ export const api = {
   session: (doc: string) => call<Session>(`/documents/${doc}/session`),
   read: (doc: string) => call<{ pages: ReadPage[] }>(`/documents/${doc}/read`),
   putRead: (doc: string, pages: ReadPage[]) => post<Doc>(`/documents/${doc}/read`, { pages }),
+  work: (doc: string) => clip(`/documents/${doc}/work`),
+  putWork: (doc: string, work: ArrayBuffer) => call<{ restored: boolean }>(`/documents/${doc}/work`, { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: work }),
+  leave: async () => { await request("/leave", { method: "POST" }); },
   remove: async (doc: string) => { await request(`/documents/${doc}`, { method: "DELETE" }); },
   file: (doc: string) => clip(`/documents/${doc}/file`),
 
