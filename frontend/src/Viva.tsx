@@ -13,8 +13,8 @@ import { Words } from "./Words";
 interface Asked { q: Question; source: Source | null; answer: Answer | null; grade: Grade | null; followed: boolean }
 
 /** `practise` asks about certain pages. It comes from the progress report and the study plan. */
-export function Viva({ doc, language, active, practise, saved, onScored, onLearn, onPlan }: {
-  doc: string; language: Language; active: boolean; practise: { pages: number[] } | null; saved: Session["viva"]; onScored: () => void; onLearn: () => void; onPlan: () => void;
+export function Viva({ doc, language, active, practise, saved, onScored, onLearn, onExplain, onPlan }: {
+  doc: string; language: Language; active: boolean; practise: { pages: number[] } | null; saved: Session["viva"]; onScored: () => void; onLearn: () => void; onExplain: (question: string) => void; onPlan: () => void;
 }) {
   const [asked, setAsked] = useState<Asked[]>(() => saved.map((a) => ({ ...a, source: null })));
   const [at, setAt] = useState(Math.max(0, saved.length - 1));
@@ -90,7 +90,15 @@ export function Viva({ doc, language, active, practise, saved, onScored, onLearn
             <div className="result" role="status">
               <h2>{current.grade.score === null ? "Not marked" : `${Math.round(current.grade.score * 100)}% of the answer`}</h2>
               <p lang={current.q.language}>{current.grade.feedback}</p>
-              <Listen key={current.answer?.transcript} label="Hear the feedback" load={() => api.feedbackSpeech(doc, id)} />
+              <div className="actions">
+                <Listen key={current.answer?.transcript} label="Hear the feedback" load={() => api.feedbackSpeech(doc, id)} />
+                {current.grade.score !== null && current.grade.score < 1 && (
+                  <button className={current.grade.score === 0 ? "dark" : "light"}
+                          onClick={() => onExplain(`Explain ${current.q.topic} on page ${current.q.page} simply from the basics`)}>
+                    Explain this to me
+                  </button>
+                )}
+              </div>
             </div>
           )}
           {active && <Recorder limit={ANSWER_SECONDS} label={current.answer ? "Answer again" : "Answer aloud"} quiet={!!current.grade}
@@ -120,7 +128,7 @@ export function Viva({ doc, language, active, practise, saved, onScored, onLearn
       </div>
       <div className="next">
         {current.grade && !current.q.follow_up && !current.followed && (
-          <button className="dark" onClick={() => void followUp()} disabled={!!busy}>{busy === "follow" ? "Thinking of one…" : "Ask me a follow-up"}</button>
+          <button className={current.grade.score === 0 ? "light" : "dark"} onClick={() => void followUp()} disabled={!!busy}>{busy === "follow" ? "Thinking of one…" : "Ask me a follow-up"}</button>
         )}
         {full || !last
           ? <button className={current.grade && (current.q.follow_up || current.followed) ? "dark" : "light"} onClick={() => setEnded(true)} disabled={!!busy}>See my result</button>
