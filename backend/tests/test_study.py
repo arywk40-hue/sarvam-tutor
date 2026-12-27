@@ -99,6 +99,32 @@ def test_follow_up_asks_only_for_what_was_left_out():
     assert [p["point"] for p in points] == [GOOD["points"][1]["point"]]
 
 
+def test_an_idea_said_twice_is_one_point():
+    c, url, _ = start(FakeSarvam(again=lambda text, state: 0.8))
+    q = c.post(f"{url}/questions", json={}).json()
+    points = c.get(f"{url}/questions/{q['id']}/source").json()["points"]
+    assert [p["point"] for p in points] == ["Updates overshoot the minimum"]
+
+
+def test_a_follow_up_is_not_the_first_question_in_other_words():
+    reworded = {**GOOD, "question": "For what reason does training break down if steps are huge?"}
+    other = {**GOOD, "question": "What would you see in the loss after one step that is too long?"}
+    sarvam = FakeSarvam(GOOD, GOOD, reworded, other, pick=lambda t: "missed",
+                        again=lambda text, state: 0.8 if "first_question" in text and state["question"] == reworded["question"] else 0.1)
+    c, _, q = answered(sarvam)
+    c.post(f"{q}/grade")
+    assert c.post(f"{q}/follow-up").json()["question"] == other["question"]
+    assert "first question again in other words" in sarvam.calls[-1][-1]["content"]
+
+
+def test_a_follow_up_close_to_the_first_question_is_better_than_none():
+    near = {**GOOD, "question": "For what reason does training break down if steps are huge?"}
+    sarvam = FakeSarvam(GOOD, GOOD, near, pick=lambda t: "missed", again=lambda text, state: 0.8 if "first_question" in text else 0.1)
+    c, _, q = answered(sarvam)
+    c.post(f"{q}/grade")
+    assert c.post(f"{q}/follow-up").json()["question"] == near["question"]
+
+
 def test_practise_one_page():
     c, url, _ = start(FakeSarvam(), make_pdf(PAGE_1, PAGE_1, PAGE_1))
     assert c.post(f"{url}/questions", json={"pages": [3]}).json()["page"] == 3

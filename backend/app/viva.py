@@ -2,13 +2,14 @@
 
 import random
 import re
+from itertools import combinations
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from app.errors import AppError
-from app.llm import Language, Rejected, Source, Strict, check_new, check_numbers, check_subject, check_text, in_language, mentions_source, number, source, supported, translate_all, without_source, write, write_in
-from app.pdf import Page
+from app.llm import MIN_CITED_WORDS, Language, Rejected, Source, Strict, check_new, check_numbers, check_subject, check_text, in_language, mentions_source, number, source, supported, translate_all, without_source, write, write_in
+from app.pdf import Page, passages
 from app.sarvam import Sarvam
 
 MIN_PAGE_WORDS = 40      # shorter pages are usually titles or section breaks
@@ -92,21 +93,39 @@ Rules:
 Reply with JSON only."""
 
 ANSWERS = 0.3  # Prism on live questions: background facts scored 0.04 to 0.10, real parts of the answer 0.55 to 0.96
+SAME = 0.5     # Prism on 35 pairs: the same idea in other words scored 0.59 to 0.95, and different ideas under 0.3 but for one at 0.56
+AGAIN = ("This is the first question again in other words. Ask about one small part of it instead: a simple case, "
+         "what happens when one thing changes, or what one step is for.")
 NOT_CONTENT = re.compile(r"\W*(table of contents|contents|references|bibliography|index)\b\W*", re.IGNORECASE)
 CONTENTS = re.compile(r"\W*(?:table of )?contents\s*(?:[.:]|$)", re.IGNORECASE)
 
 
-def _answering(sarvam: Sarvam, question: str, points: list[ExpectedPoint]) -> list[ExpectedPoint]:
-    """Drop points that are true but do not answer the question, so nobody loses marks for leaving them out."""
-    answers = sarvam.probability({"question": question, "statements": {str(i): p.point for i, p in enumerate(points)}},
-                                 {str(i): f"Does statement {i} directly answer the question or a part of it?" for i in range(len(points))})
-    return [p for i, p in enumerate(points) if answers[str(i)] >= ANSWERS]
+def _answering(sarvam: Sarvam, question: str, points: list[ExpectedPoint], first: str = "") -> tuple[list[ExpectedPoint], list[ExpectedPoint]]:
+    """The points that answer the question, and the same without repeats. A point that is true but does not answer it would cost
+    marks for leaving it out, and a repeat would cost marks twice. `first` is the question that a follow-up must not ask again."""
+    state = {"question": question, "statements": {str(i): p.point for i, p in enumerate(points)}}
+    claims = {str(i): f"Does statement {i} directly answer the question or a part of it?" for i in range(len(points))}
+    for i, j in combinations(range(len(points)), 2):
+        claims[f"{i}={j}"] = (f"Do statements {i} and {j} say the same thing in different words, so that a student who said one "
+                              "has also said the other?")
+    if first:
+        state["first_question"] = first
+        claims["again"] = "Is question the same as first_question in different words, so that the same full answer fits both?"
+    answers = sarvam.probability(state, claims)
+    if first and answers["again"] >= SAME:
+        raise Rejected(AGAIN)
+    good = [i for i in range(len(points)) if answers[str(i)] >= ANSWERS]
+    new: list[int] = []
+    for i in good:
+        if all(answers[f"{k}={i}"] < SAME for k in new):
+            new.append(i)
+    return [points[i] for i in good], [points[i] for i in new]
 
 
 def ask_page(sarvam: Sarvam, page: Page, language: Language, asked: list[str], focus: str = "",
-             missed: list[Point] | None = None) -> Question | None:
-    """`missed` holds the points that a follow-up has to come back to."""
-    need = 1 if missed else 2   # often only one point was left out, and one is then a complete answer
+             missed: list[Point] | None = None, first: str = "", need: int = 2) -> Question | None:
+    """A follow-up must not repeat the `first` question. `missed` holds the points that it has to come back to."""
+    need = 1 if missed else need   # often only one point was left out, and one is then a complete answer
     few = f"Give {need} to 4 points."
     cited, text = number([page], MAX_PAGE_CHARS)
     user = f"<page>\n{text}\n</page>"
@@ -140,14 +159,14 @@ def ask_page(sarvam: Sarvam, page: Page, language: Language, asked: list[str], f
         if len(kept) < need:
             raise Rejected("The cited passages do not state these points: "
                            + "; ".join(p.point for p, good in zip(sayable, ok, strict=True) if not good))
-        stated, kept = kept, _answering(sarvam, d.question, kept)
+        stated, (kept, distinct) = kept, _answering(sarvam, d.question, kept, first)
         if len(kept) < need:
             raise Rejected("These points are true but do not answer the question: " + "; ".join(p.point for p in stated if p not in kept)
                            + " Keep the points and write a question that all of them answer.")
-        question, *said = in_language(sarvam, [d.question, *(p.point for p in kept)], language)
+        question, *said = in_language(sarvam, [d.question, *(p.point for p in distinct)], language)
         return Question(page=page.number, language=language, topic=d.topic.strip()[:1].upper() + d.topic.strip()[1:], question=question,
                         points=[Point(point=text, **source(cited[p.passage]).model_dump())
-                                for text, p in zip(said, kept, strict=True)],
+                                for text, p in zip(said, distinct, strict=True)],
                         follow_up=bool(focus), written=d.question.strip())
     return write(sarvam, SYSTEM, user, "viva_question", _schema(need), Draft, accept)
 
@@ -185,15 +204,22 @@ def write_follow_up(sarvam: Sarvam, pages: list[Page], first: Question, grade: G
     """One more question on the same page, aimed at what the answer left out."""
     weak = [p for p in grade.points if p.status != "covered"]
     focus = ("\n\nThis is a follow-up. The student did not explain these points, so ask about one of them from a "
-             "simpler angle. Do not ask the first question again in other words, and do not ask about what the student already explained. "
+             "simpler angle: a simple case, what happens when one thing changes, or what one step is for. "
+             "Do not ask the first question again in other words, and do not ask about what the student already explained. "
              "One or two points are enough here:\n" + "\n".join(f"- {p.point}" for p in weak) if weak else
              "\n\nThis is a follow-up. The student answered well, so go one step deeper into the same idea. "
              "Its answer must be a different fact from the page, not the answer to the first question.")
     page = next(p for p in pages if p.number == first.page)
     asked = [q.written for q in previous]
-    found = ask_page(sarvam, page, first.language, asked, focus, weak)
-    if found is None and weak:   # better a looser question than none
-        found = ask_page(sarvam, page, first.language, asked, focus)
+    found = ask_page(sarvam, page, first.language, asked, focus, weak, first.written)
+    if found is None and weak:   # seen live on half of the pages: one idea has only so many questions, so ask about its neighbour
+        known = {p.quote for p in first.points}
+        others = "\n".join(f"- {t.text}" for t in passages(page) if t.text not in known and len(t.text.split()) >= MIN_CITED_WORDS)
+        focus = ("\n\nThis is a follow-up to a question that the student could not answer. Ask an easier question about a different fact "
+                 "from the page that helps to understand the idea. Good passages for it:\n" + others)
+        found = ask_page(sarvam, page, first.language, asked, focus, first=first.written, need=1)
+    if found is None:   # better a question close to the first than none
+        found = ask_page(sarvam, page, first.language, asked, focus, need=1)
     if found is None:
         raise AppError(502, "no_question", "A follow-up could not be written this time. Try again.")
     return found

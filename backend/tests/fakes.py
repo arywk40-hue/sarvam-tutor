@@ -41,11 +41,11 @@ GOOD_ANSWER = {"topic": "Large learning rate", "statements": [
 
 class FakeSarvam:
     """Chat replies come in order and the last one repeats. An exception in the list is raised instead.
-    `yes` gives Prism's probability for a yes/no question, and `pick` the option it chooses."""
+    `yes` gives Prism's probability for a yes/no question, `again` for one about a repeat, and `pick` the option it chooses."""
 
-    def __init__(self, *replies, heard="Loss diverge हो सकता है।", yes=lambda text: 0.9, pick=None, blocks=(), vectors=(("learning rate", "सीखने"),)):
+    def __init__(self, *replies, heard="Loss diverge हो सकता है।", yes=lambda text: 0.9, again=lambda text, state: 0.1, pick=None, blocks=(), vectors=(("learning rate", "सीखने"),)):
         self.replies = list(replies) or [GOOD]
-        self.heard, self.yes, self.pick, self.blocks = heard, yes, pick, list(blocks)
+        self.heard, self.yes, self.again, self.pick, self.blocks = heard, yes, again, pick, list(blocks)
         self.vectors = vectors
         self.calls: list[list[dict]] = []
         self.meant: dict | Exception = {}  # what the understanding step replies; empty: the question as it is
@@ -66,7 +66,7 @@ class FakeSarvam:
         return reply if isinstance(reply, str) else json.dumps(reply)
 
     def probability(self, state, claims):
-        return {k: self.yes(text) for k, text in claims.items()}
+        return {k: self.again(text, state) if "in different words" in text else self.yes(text) for k, text in claims.items()}
 
     def choose(self, state, questions):
         def one(text, options):

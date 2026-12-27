@@ -194,7 +194,10 @@ def test_missing_key_is_reported_and_never_exposed():
 def test_points_that_do_not_answer_the_question_are_dropped():
     draft = {**GOOD, "points": [*GOOD["points"], {"point": "A common remedy is to reduce the rate", "passage": 4}]}
     s = FakeSarvam(draft)
-    s.probability = lambda state, claims: {k: 0.05 if "directly answer" in t and "remedy" in state["statements"][k] else 0.9 for k, t in claims.items()}
+    s.probability = lambda state, claims: {
+        k: 0.1 if "in different words" in t else 0.05 if "directly answer" in t and "remedy" in state["statements"][k] else 0.9
+        for k, t in claims.items()
+    }
     page = extract_pages(make_pdf(PAGE_1), 5)[0]
     q = ask_page(s, page, "en", [])
     assert [p.point for p in q.points] == [p["point"] for p in GOOD["points"]]
