@@ -16,7 +16,7 @@ COPY --from=site /site/dist /srv/frontend/dist
 RUN useradd --create-home tutor
 USER tutor
 # Set SARVAM_API_KEY as a secret at the host. Notes live in memory, so run exactly one copy with one worker.
-ENV MAX_PDF_MB=10 MAX_NOTES_MB=200 REQUESTS_PER_MINUTE=60 REQUESTS_PER_DAY=1500 PORT=8000
+ENV MAX_PDF_MB=25 MAX_NOTES_MB=200 REQUESTS_PER_MINUTE=60 REQUESTS_PER_DAY=1500 PORT=8000
 EXPOSE 8000
 # The host's proxy passes the visitor's address in X-Forwarded-For. A visitor can fake it, so the daily limit is the real cap.
 # 60 a minute, because a whole class can share one address on college Wi-Fi.

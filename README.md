@@ -314,7 +314,7 @@ the live API. Everyone asks one doubt at the same moment, on an 8-core laptop:
 | 200 | 0 | 190 | 132 s |
 
 - **Students at the same time** also depends on memory. One set of notes takes about the size of its PDF plus 1.5 MB. The free Render
-  setup keeps 200 MB, which is an estimate of 80 students with 1 MB PDFs, or 17 with 10 MB ones. Above that, the notes unused for the
+  setup keeps 200 MB, which is an estimate of 80 students with 1 MB PDFs, 17 with 10 MB ones, or 7 with 25 MB ones. Above that, the notes unused for the
   longest time leave the server. The student's browser adds them again, but open questions are lost.
 - **Vertical scaling** (a bigger server) works today: raise `MAX_NOTES_MB` for more memory and `THREADS` for more waiting requests.
 - **More calls** need a higher Sarvam plan. Then raise `CHAT_PER_MINUTE`, `JUDGE_PER_MINUTE` and `EMBED_PER_MINUTE`.

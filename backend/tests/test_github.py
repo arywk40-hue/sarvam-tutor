@@ -87,3 +87,15 @@ def test_private_empty_and_busy(monkeypatch):
     with pytest.raises(AppError) as e:
         web.read_link("https://github.com/a/b", 10**7, 100)
     assert e.value.code == "github_busy"
+
+
+def test_the_web_page_is_read_when_the_api_is_busy(monkeypatch):
+    page = (f'<html><article class="markdown-body">{README}</article><script>{{"items":[{{"name":"a.pdf","path":"a.pdf","contentType":"file"}},'
+            '{"name":"x.py","path":"x.py","contentType":"file"}]}</script></html>')
+    def answer(r):
+        if r.headers["host"] == "api.github.com":
+            return httpx.Response(403)
+        return httpx.Response(200, content=make_pdf(PAGE_1)) if "/raw/" in r.url.path else httpx.Response(200, text=page)
+    site(monkeypatch, answer)
+    n = web.read_link("https://github.com/a/b", 10**7, 100)
+    assert "README (page 1), a.pdf (page 2)" in n.note and "secret_code" not in n.pages[0].text

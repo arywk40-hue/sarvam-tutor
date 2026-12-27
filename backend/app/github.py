@@ -1,6 +1,7 @@
 """A public GitHub repo -> notes: its README and its PDFs, joined into one PDF. Code is never read.
 
 Two calls to GitHub's open API (60 an hour without a key) find the files. The PDFs come from its file server.
+On a shared host other people use up those 60, so the repo's ordinary web page is read when the API says no.
 """
 
 import json
@@ -19,11 +20,14 @@ from app.pdf import Page, extract_pages, one_at_a_time
 
 API = "https://api.github.com/repos"
 MAX_PDFS = 10
+MAX_UNSIZED = 3  # PDFs read when their sizes are not known first
 NAMED = 4  # files named in the note
 MAX_LIST = 8 * 1024 * 1024
 MIN_WORDS = 30
 NOT_OWNERS = {"about", "apps", "collections", "enterprise", "events", "explore", "features", "login", "marketplace", "orgs",
               "pricing", "search", "settings", "sponsors", "topics", "trending", "users"}
+GONE = "This GitHub repo is private or does not exist. Only public repos can be read."
+BUSY = "GitHub is limiting requests for now. Try again in an hour, or upload the PDF."
 log = logging.getLogger(__name__)
 
 
@@ -65,7 +69,7 @@ def _api(url: str, limit: int, accept: str) -> bytes | None:
         if e.code_seen == 404:
             return None
         if e.code_seen in (403, 429):
-            raise AppError(503, "github_busy", "GitHub is limiting requests for now. Try again in an hour, or upload the PDF.") from e
+            raise AppError(503, "github_busy", BUSY) from e
         raise
 
 
@@ -128,6 +132,23 @@ def _join(parts: list[tuple[str, bytes, list[Page]]], max_pages: int) -> tuple[b
         return (joined.tobytes(garbage=3, deflate=True) if pages else b""), pages, used
 
 
+def _from_page(repo: Repo) -> tuple[bytes | None, bytes]:
+    """The README and the files of this folder as the API would give them, but from the page that people see. Folders inside are not listed."""
+    where = f"/tree/{quote(repo.ref)}/{quote(repo.folder)}" if repo.folder or repo.ref != "HEAD" else ""
+    try:
+        body = web.fetch(f"https://github.com/{repo.owner}/{repo.name}{where}", web.MAX_HTML, "text/html")[2]
+    except web.Refused as e:
+        if e.code_seen == 404:
+            raise web.bad_link(GONE) from e
+        raise AppError(503, "github_busy", BUSY) from e
+    text = body.decode("utf-8", "replace")
+    article = lxml_html.fromstring(text).xpath("//article[contains(@class, 'markdown-body')]") if text.strip() else []
+    names = dict.fromkeys(json.loads(f'"{p}"') for p in re.findall(r'"path":"((?:[^"\\\\]|\\\\.)+)","contentType":"file"', text))
+    pdfs = [n for n in names if n.lower().endswith(".pdf")]
+    listing = {"tree": [{"type": "blob", "path": n} for n in pdfs[:MAX_UNSIZED]]}
+    return (lxml_html.tostring(article[0]) if article else None), json.dumps(listing).encode()
+
+
 def read_repo(repo: Repo, url: str, max_bytes: int, max_pages: int) -> web.WebNotes:
     title = f"{repo.owner}/{repo.name}" + (f"/{repo.folder}" if repo.folder else "")
     ref = quote(repo.ref, safe="")
@@ -135,15 +156,25 @@ def read_repo(repo: Repo, url: str, max_bytes: int, max_pages: int) -> web.WebNo
     with ThreadPoolExecutor(4) as pool:
         readme = pool.submit(_api, f"{repo.api}/readme{where}?ref={ref}", web.MAX_HTML, "application/vnd.github.html")
         listing = pool.submit(_api, f"{repo.api}/git/trees/{ref}?recursive=1", MAX_LIST, "application/vnd.github+json")
+        busy = False
         try:
             files = listing.result()
         except AppError as e:
-            if e.code != "too_large":
+            if e.code not in ("too_large", "github_busy"):
                 raise
+            busy = e.code == "github_busy"
             files = b"{}"  # a huge repo: use its README only
-        page = readme.result()
+        if not busy:
+            try:
+                page = readme.result()
+            except AppError as e:
+                if e.code != "github_busy":
+                    raise
+                busy = True
+        if busy:
+            page, files = _from_page(repo)
         if files is None and page is None:
-            raise web.bad_link("This GitHub repo is private or does not exist. Only public repos can be read.")
+            raise web.bad_link(GONE)
         paths, total = _pdfs(repo, files, max_bytes)
 
         def load(path: str) -> bytes:
