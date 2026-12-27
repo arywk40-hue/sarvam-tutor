@@ -169,9 +169,18 @@ def check_new(question: str, asked: list[str]) -> None:
             raise Rejected(f'"{q}" was already asked. Leave that idea out, and ask about another passage of the page.')
 
 
-MENTIONS = re.compile(r"\b(according to|in|by|from) (the|these|your) (passages?|page|notes)\b|\bthe (passages?|notes) (state|say|explain|mention)"
+MENTIONS = re.compile(r"\b(according to|in|by|from) (the|these|your) (passages?|page|notes)\b|\bpassages? \d|\bthe (passages?|notes) (state|say|explain|mention)"
                       r"|\b(shown|seen|given|described|illustrated) (in|by|on) (the|this) (figure|diagram|graph|chart|table|image|caption)|\bfigure (caption|\d)"
                       r"|\b(in|from|by|of) (the|this|that) (worked |given |above )?example\b|\bworked example", re.IGNORECASE)
+
+
+# Seen live at the end of a good point: "..., as stated in passage 1." The student sees no passage numbers.
+TAIL = re.compile(r",?\s*(?:\((?:see |in |from )?|(?:as )?(?:stated |given |described |explained |shown )?(?:in|by|from|see) )"
+                  r"passages? \d+(?:(?:, | and |, and )\d+)*\)?(?=\.?\s*$)", re.IGNORECASE)
+
+
+def without_source(text: str) -> str:
+    return TAIL.sub("", text)
 
 
 def mentions_source(text: str) -> bool:

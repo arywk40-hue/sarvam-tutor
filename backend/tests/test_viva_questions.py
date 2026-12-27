@@ -242,3 +242,12 @@ def test_a_question_about_the_worked_example_is_written_again():
 def test_practising_one_page_gets_a_second_chance():
     chat = FakeSarvam(*[bad(points=GOOD["points"][:1])] * 3, GOOD)
     assert write_question(chat, pages()[1:], "en", []).page == 2 and len(chat.calls) == 4
+
+
+@pytest.mark.parametrize("written,shown", [
+    ("The loss can diverge, as stated in passage 2.", "The loss can diverge."), ("The loss can diverge (passage 2)", "The loss can diverge"),
+    ("The loss can diverge (see passages 1 and 2).", "The loss can diverge."), ("The rate falls from 4 to 2", "The rate falls from 4 to 2")])
+def test_a_point_never_names_a_passage(written, shown):
+    sarvam = FakeSarvam({**GOOD, "points": [GOOD["points"][0], {"point": written, "passage": 2}]})
+    page = extract_pages(make_pdf(PAGE_1), 5)[0]
+    assert ask_page(sarvam, page, "en", []).points[1].point == shown
