@@ -3,6 +3,8 @@
 Run from backend/ (this calls Sarvam and uses credits):
     .venv/bin/python ../eval/bench_viva.py --out ../eval/results/viva.json
 Every answer in viva_answers.jsonl was written to state some of the points and to leave out or contradict the others.
+viva_hinglish.jsonl (--answers) has answers in mixed Hindi and English, on the ten other pages of the notes. "not covered" is for a vague
+answer: close or missed are both fair.
 """
 
 import argparse
@@ -25,12 +27,17 @@ def overlap(a: str, b: str) -> int:
     return len(set(a.lower().replace(".", "").split()) & set(b.lower().replace(".", "").split()))
 
 
+def same(right: str, given: str) -> bool:
+    return given in ("partial", "missed") if right == "not covered" else right == given
+
+
 def main() -> None:
     args = argparse.ArgumentParser()
     args.add_argument("--out", type=Path)
+    args.add_argument("--answers", type=Path, default=HERE / "viva_answers.jsonl")
     args = args.parse_args()
     pages = {p.number: p for p in extract_pages((HERE / "intro_ml.pdf").read_bytes(), 60)}
-    rows = [json.loads(line) for line in (HERE / "viva_answers.jsonl").read_text().splitlines()]
+    rows = [json.loads(line) for line in args.answers.read_text().splitlines()]
     sarvam = SarvamClient(load_settings())
 
     def mark(row: dict) -> dict:
@@ -46,14 +53,14 @@ def main() -> None:
     for r in done:
         for right, given in zip(r["marks"], r["given"], strict=True):
             table[right, given] += 1
-            kinds[r["kind"]][0] += right == given
+            kinds[r["kind"]][0] += same(right, given)
             kinds[r["kind"]][1] += 1
-    for right in ("covered", "missed"):
-        print(f"should be {right:8}", {g: table[right, g] for g in ("covered", "partial", "missed", "unclear")})
-    print("same mark:", sum(n for (a, b), n in table.items() if a == b), "of", sum(table.values()))
+    for right in ("covered", "missed", "not covered"):
+        print(f"should be {right:11}", {g: table[right, g] for g in ("covered", "partial", "missed", "unclear")})
+    print("same mark:", sum(n for (a, b), n in table.items() if same(a, b)), "of", sum(table.values()))
     print({k: f"{a} of {b}" for k, (a, b) in kinds.items()})
     for r in done:
-        if r["marks"] != r["given"]:
+        if not all(map(same, r["marks"], r["given"])):
             print("-", r["kind"], "|", r["answer"][:110], "|", list(zip(r["points"], r["marks"], r["given"], strict=True)))
     if args.out:
         args.out.write_text(json.dumps(done, ensure_ascii=False, indent=1) + "\n")

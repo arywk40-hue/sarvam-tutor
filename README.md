@@ -31,7 +31,7 @@ and has the time. Many also think in one language and are examined in another.
 - **It admits doubt.** If Prism has no clear favourite, the point is shown as "Couldn't judge" and is left out of the score.
 - **It takes the answer the way students talk.** "One feature ke saath ye ek straight line hai" counts as much as the textbook sentence.
 
-On 40 written answers with known marks, 94 of 96 points were marked as they should be and 2 were left out of the score. How we tested it, and what the
+On 40 written answers with known marks, 94 of 96 points were marked as they should be and 2 were left out of the score. On 60 answers in mixed Hindi and English it was 126 of 132, and 6 were left out. How we tested it, and what the
 test does not show, is under [Results](#results).
 
 ## Before and after the viva
@@ -79,7 +79,7 @@ Sarvam's APIs. It is not an official Sarvam product.
 | Recording | Checked in Chromium with synthetic speech, also an answer of 50 seconds, which was cut into two pieces and lost no words at the cut. Not yet checked with a real voice or in Safari |
 | Hosting | Live on Render from the `Dockerfile`. Opening a PDF, a Hindi doubt, speech and a spoken viva were checked on the live site |
 | Connector for AI agents | Working with a standard MCP client: opening notes, a Hinglish doubt, a viva question, marking and weak topics ran against the live Sarvam API. Also tried from Sarvam Cowork on the live site: its agent opened the sample notes, asked one viva question and marked a typed answer. Revision notes through the connector were only tested with fake replies |
-| Viva marking | Checked on 40 answers with known marks, see [Results](#results) |
+| Viva marking | Checked on 100 typed answers with known marks, 60 of them in mixed Hindi and English, see [Results](#results) |
 
 ## Set up
 
@@ -278,6 +278,22 @@ with a teacher's. The answers are in `eval/viva_answers.jsonl` and every mark is
 
 ```bash
 (cd backend && .venv/bin/python ../eval/bench_viva.py)
+```
+
+**Mixed Hindi and English.** Students rarely answer in clean sentences, so we wrote 60 more answers on ten other pages (27 December 2026, live
+API). They are Hinglish in English letters, Hindi script with English terms, and rambling answers such as "Haan toh, matlab, inputs ko weights se guna karo".
+
+| The answer | Points | Marked as said | Marked as missed | "Couldn't judge" |
+| --- | --- | --- | --- | --- |
+| states the point | 76 | **74** | 0 | 2 |
+| leaves it out or gets it wrong | 34 | 0 | **33** | 1 |
+| is too vague to count | 22 | 0 | **19** | 3 |
+
+No point got a wrong mark. These answers are typed too, so mistakes in hearing are not part of this test. The answers are in
+`eval/viva_hinglish.jsonl` and every mark is in `eval/results/viva_hinglish.json`.
+
+```bash
+(cd backend && .venv/bin/python ../eval/bench_viva.py --answers ../eval/viva_hinglish.jsonl)
 ```
 
 ## Scaling
