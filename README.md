@@ -76,7 +76,7 @@ Sarvam's APIs. It is not an official Sarvam product.
 | Links | Working. Tried on Wikipedia (English, Hindi, Tamil), arXiv, a DOI link, a Nature paper and six public GitHub links |
 | Viva in 11 languages | Working against the live Sarvam API. Marking was tried with synthetic speech, once or twice per language |
 | Scanned PDFs | Working against the live Sarvam API, tried on a clean two-page scan and one handwritten page with formulas |
-| Recording | Checked in Chromium with synthetic speech. Not yet checked with a real voice or in Safari |
+| Recording | Checked in Chromium with synthetic speech, also an answer of 50 seconds, which was cut into two pieces and lost no words at the cut. Not yet checked with a real voice or in Safari |
 | Hosting | Live on Render from the `Dockerfile`. Opening a PDF, a Hindi doubt, speech and a spoken viva were checked on the live site |
 | Connector for AI agents | Working with a standard MCP client: opening notes, a Hinglish doubt, a viva question, marking and weak topics ran against the live Sarvam API. Also tried from Sarvam Cowork on the live site: its agent opened the sample notes, asked one viva question and marked a typed answer. Revision notes through the connector were only tested with fake replies |
 | Viva marking | Checked on 40 answers with known marks, see [Results](#results) |
@@ -326,7 +326,8 @@ the live API. Everyone asks one doubt at the same moment, on an 8-core laptop:
 - Links work for public pages with their text in the HTML. Pages behind a login, paywall or bot check, pages built only by
   JavaScript, and videos don't work. Tables and pictures on web pages are left out.
 - Malayalam and Odia use a general voice, because Bulbul v4 Flash has no voice made for them.
-- Answers stop at 28 seconds, because the speech-to-text call accepts clips up to 30 seconds.
+- A spoken answer can take 90 seconds and a spoken doubt 28. The speech-to-text call accepts 30 seconds, so a longer answer is cut at
+  the pauses and heard in pieces. If someone talks without any pause, a word at a cut can be lost.
 - Recording needs `localhost` or an `https` address. Browsers block the microphone on plain `http` sites.
 - Notes open only in the browser that added them, or on the devices of one account. There is no link to share notes with a friend yet. AI agents send no cookie, so an agent's notes are protected only by their random ID.
 - Progress from two devices is added up, also when one was offline. If the exam day was changed on one of them, the plan saved first in the account is kept.

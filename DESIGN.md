@@ -131,6 +131,7 @@ flowchart TD
     main --> store["store.py<br/>documents"]
     main --> features
     main --> clips["clips.py<br/>cuts class recordings"] --> sarvam
+    main --> pieces["pieces.py<br/>cuts long answers at a pause"] --> sarvam
     main --> web["web.py, github.py<br/>links to notes"]
     main --> connector["connector.py<br/>tools for AI agents"] --> features
     subgraph features["Features"]

@@ -123,7 +123,7 @@ def recording_error(e: ApiError) -> ApiError | AppError:
         return e
     log.warning("Sarvam rejected a recording: %s", e.body)
     if "duration" in str(e.body).lower():
-        return AppError(422, "too_long", "The recording is too long. Keep it under 28 seconds.")
+        return AppError(422, "too_long", "The recording is too long. Please make it shorter.")
     return AppError(422, "bad_audio", "The recording could not be read. Please record again.")
 
 

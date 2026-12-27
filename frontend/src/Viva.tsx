@@ -4,6 +4,7 @@ import { fromViva } from "./cards";
 import { Listen } from "./Listen";
 import { toRevise } from "./memory";
 import { Recorder } from "./Recorder";
+import { ANSWER_SECONDS } from "./recording";
 import { mains, result, ROUND, rounds } from "./round";
 import { PageView, STATUS, useTask } from "./shared";
 import { TypeAnswer } from "./TypeAnswer";
@@ -92,7 +93,7 @@ export function Viva({ doc, language, active, practise, saved, onScored, onLearn
               <Listen key={current.answer?.transcript} label="Hear the feedback" load={() => api.feedbackSpeech(doc, id)} />
             </div>
           )}
-          {active && <Recorder label={current.answer ? "Answer again" : "Answer aloud"} quiet={!!current.grade}
+          {active && <Recorder limit={ANSWER_SECONDS} label={current.answer ? "Answer again" : "Answer aloud"} quiet={!!current.grade}
                                send={(audio, signal) => api.answer(doc, id, audio, signal)}
                                onAnswer={(answer) => { change(id, { answer, grade: null }); void grade(id); }} />}
           {active && !busy && <TypeAnswer key={`${id}${current.answer?.transcript}`} send={async (text) => { change(id, { answer: await api.typed(doc, id, text), grade: null }); }} onAnswer={() => void grade(id)} />}

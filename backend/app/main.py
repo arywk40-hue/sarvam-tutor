@@ -3,6 +3,7 @@
 import asyncio
 import secrets
 from collections.abc import AsyncIterator, Callable
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import PurePath
 from typing import Annotated, Literal
@@ -26,6 +27,7 @@ from app.lesson import heading, topics, write_lesson
 from app.llm import Language, translate_all
 from app.paper import SCHEMES, Length, Scheme, again, cover, hand_in, start, write_paper
 from app.pdf import BBox, Block, MAX_SCAN_PAGES, Page, extract_pages, lines_of, photo_to_pdf, scan_subset
+from app.pieces import pieces
 from app.quiz import write_quiz
 from app.sarvam import LANGUAGES, Sarvam, SarvamClient, Transcript
 from app.store import Document, DoubtTurn, QuizTurn, Store, VivaTurn, new_id, mcq_result, public_mcq, public_question, report, session, turn
@@ -36,7 +38,7 @@ from app.viva import Question, askable, grade_answer, write_follow_up, write_que
 from app.web import read_link
 from app.work import MAX_BYTES, Seal
 
-MAX_AUDIO_BYTES = 5 * 1024 * 1024  # a 28-second browser recording is well under 1 MB
+MAX_AUDIO_BYTES = 5 * 1024 * 1024  # a 90-second browser recording is about 1.5 MB
 AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/wav"}  # what browsers record, plus WAV for testing
 MAX_PHOTO_BYTES = 8 * 1024 * 1024  # the browser makes photos smaller first
 MAX_CACHED_CLIPS = 60
@@ -368,7 +370,16 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
 
     # --- Speech ---
 
-    def hear(audio: UploadFile, listen: Callable[[bytes, str], Transcript] = sarvam.transcribe) -> Transcript:
+    def write_down(data: bytes, kind: str) -> Transcript:
+        """An answer of up to 90 seconds. A long one is heard in pieces, all at the same time."""
+        parts = pieces(data)
+        if parts is None:
+            return sarvam.transcribe(data, kind)
+        with ThreadPoolExecutor(len(parts)) as pool:
+            said = [t for t in pool.map(lambda part: sarvam.transcribe(part, "audio/wav"), parts) if t.text]
+        return Transcript(" ".join(t.text for t in said), max(said, key=lambda t: len(t.text)).language if said else None)
+
+    def hear(audio: UploadFile, listen: Callable[[bytes, str], Transcript] = write_down) -> Transcript:
         # Browsers send "audio/webm;codecs=opus". Sarvam rejects the codecs part.
         kind = (audio.content_type or "").split(";")[0].strip().lower()
         if kind not in AUDIO_TYPES:
@@ -377,7 +388,7 @@ def create_app(settings: Settings | None = None, sarvam: Sarvam | None = None, a
         if not data:
             raise AppError(422, "empty_audio", "Nothing was recorded. Check your microphone and try again.")
         if len(data) > MAX_AUDIO_BYTES:
-            raise AppError(413, "audio_too_large", "The recording is too large. Keep it under 28 seconds.")
+            raise AppError(413, "audio_too_large", "The recording is too large. Please make it shorter.")
         said = listen(data, kind)
         if not said.text:
             raise AppError(422, "no_speech", "No speech was heard. Move closer to the microphone and try again.")

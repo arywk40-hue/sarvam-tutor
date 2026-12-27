@@ -3,7 +3,7 @@ import { api, ApiError, type Language, type PaperCover, type PaperResult, type P
 import { fromPaper } from "./cards";
 import { draftOf, keepDraft, toRevise } from "./memory";
 import { Recorder } from "./Recorder";
-import { clock } from "./recording";
+import { ANSWER_SECONDS, clock } from "./recording";
 import { PageView, Pages, STATUS, useTask, type Shown } from "./shared";
 import { Words } from "./Words";
 
@@ -214,7 +214,7 @@ function Sheet({ doc, cover, sheet, ends, active, marking, unsent, problem, onHa
               <textarea aria-labelledby="exam-question" rows={6} maxLength={3000} value={texts[q.id] ?? ""} disabled={locked} placeholder="Type or speak, in any language"
                         onChange={(e) => { const v = e.target.value; setTexts((t) => ({ ...t, [q.id]: v })); }} />
               {active && !marking && (!over || recording) && (
-                <Recorder quiet cut={over} label="Speak this answer" onBusy={setRecording} send={(audio, signal) => api.transcribe(doc, audio, signal)}
+                <Recorder limit={ANSWER_SECONDS} quiet cut={over} label="Speak this answer" onBusy={setRecording} send={(audio, signal) => api.transcribe(doc, audio, signal)}
                           onAnswer={(a) => setTexts((t) => ({ ...t, [q.id]: `${t[q.id] ?? ""} ${a.transcript}`.trim().slice(0, 3000) }))} />
               )}
             </>

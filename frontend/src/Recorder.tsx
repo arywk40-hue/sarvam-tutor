@@ -9,9 +9,9 @@ const SILENCE = 0.0008;   // a working microphone picks up more than this in a q
 const NO_SOUND = "I can't hear anything. Check that the right microphone is chosen and not muted.";
 interface Session { stop: () => void; discard: () => void }
 
-/** Record one spoken answer or doubt, up to MAX_SECONDS, and send it. A failed upload keeps the recording for another try. */
-export function Recorder({ label, busyLabel = "Writing down your answer…", quiet = false, cut = false, send, onAnswer, onBusy }: {
-  label: string; busyLabel?: string; quiet?: boolean; send: (audio: Blob, signal: AbortSignal) => Promise<Answer>; onAnswer: (a: Answer) => void;
+/** Record one spoken answer or doubt, up to `limit` seconds, and send it. A failed upload keeps the recording for another try. */
+export function Recorder({ label, busyLabel = "Writing down your answer…", quiet = false, cut = false, limit = MAX_SECONDS, send, onAnswer, onBusy }: {
+  label: string; busyLabel?: string; quiet?: boolean; limit?: number; send: (audio: Blob, signal: AbortSignal) => Promise<Answer>; onAnswer: (a: Answer) => void;
   cut?: boolean; onBusy?: (busy: boolean) => void;   // for a timed paper: stop now, and say when a recording is under way
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -86,7 +86,7 @@ export function Recorder({ label, busyLabel = "Writing down your answer…", qui
       meter.current?.style.setProperty("--level", String(Math.min(1, loud * 6)));
       const t = (performance.now() - began) / 1000;
       setSeconds(t); setSilent(listened && t > 2.5 && peak < SILENCE);
-      if (t >= MAX_SECONDS && rec.state !== "inactive") rec.stop();   // Saaras rejects clips over 30 seconds
+      if (t >= limit && rec.state !== "inactive") rec.stop();
     }, 80);
 
     const chunks: Blob[] = [];
@@ -116,7 +116,7 @@ export function Recorder({ label, busyLabel = "Writing down your answer…", qui
       {phase === "recording" && (
         <>
           <button className="dark live" onClick={() => session.current?.stop()}><span ref={meter} className="meter" aria-hidden="true" />I'm done</button>
-          <span role="timer" className="clock">{clock(seconds)}, up to {clock(MAX_SECONDS)}</span>
+          <span role="timer" className="clock">{clock(seconds)}, up to {clock(limit)}</span>
           <button className="quiet" onClick={() => { session.current?.discard(); setPhase("idle"); }}>Cancel</button>
           {silent && <span role="status" className="unheard">{NO_SOUND}</span>}
         </>

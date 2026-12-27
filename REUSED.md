@@ -12,7 +12,7 @@ Everything not listed here was written for this project.
 | `backend/app/quiz.py` (prompt only) | `backend/app/prompts/gen_question.v2.txt` | Adapted the rules about using only the passages and not pointing at text the student can't see. The rest is new. |
 | `frontend/src/PdfView.tsx` | `frontend/src/PdfView.tsx` | Kept rendering one page with PDF.js. Removed region drawing, thumbnails and the reader. Highlights several passages. |
 | `frontend/src/bbox.ts` | `frontend/src/bbox.ts` | Kept `bboxToRect` and `fitScale`. Added `uniqueBoxes`. |
-| `frontend/src/Recorder.tsx`, `frontend/src/recording.ts` | `frontend/src/VoiceInput.tsx` | Kept the MediaRecorder flow, format list, clock and microphone error messages. Removed pausing, review, language choice and server job polling. Added the 28-second cap, level meter and resend. |
+| `frontend/src/Recorder.tsx`, `frontend/src/recording.ts` | `frontend/src/VoiceInput.tsx` | Kept the MediaRecorder flow, format list, clock and microphone error messages. Removed pausing, review, language choice and server job polling. Added the time limit, level meter and resend. |
 | `frontend/tsconfig.json` | `frontend/tsconfig.json` | Copied unchanged. |
 
 Ideas reused without copying code: validating the model's JSON and retrying with the error (`backend/app/llm.py`), checking

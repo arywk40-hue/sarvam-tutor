@@ -1,6 +1,7 @@
 // Adapted from the earlier project's frontend/src/VoiceInput.tsx (see REUSED.md).
 
-export const MAX_SECONDS = 28;   // Saaras's limit is 30: leave room for the recorder to stop
+export const MAX_SECONDS = 28;      // a doubt goes to Sarvam in one piece, and the limit there is 30
+export const ANSWER_SECONDS = 90;   // the server cuts a longer answer at the pauses
 
 // Best first. Chrome and Firefox record WebM, Safari records MP4. Saaras accepts all of them.
 const TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
