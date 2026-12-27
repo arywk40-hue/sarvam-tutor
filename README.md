@@ -6,7 +6,7 @@ is marked: green for what you said, red for what you left out.
 ![A Hinglish answer about linear regression, beside page 2 of the notes. In one paragraph, the sentence that was said is green and the one that was left out is red.](docs/viva.jpg)
 
 - **Live link:** <https://sarvam-tutor.onrender.com> (after an update or a restart, the first visit can take about a minute)
-- **Demo video:** [a three-minute walkthrough](https://drive.google.com/file/d/1WwcD_t87d2PCAdtaFamtG_JtMsX-pS1h/view)
+- **Demo video:** [the whole app in under four minutes](https://drive.google.com/file/d/1UbDVt6hm3DKe7vY6v3PB2IzQs29a9ln4/view)
 
 ### Try it in a minute
 
