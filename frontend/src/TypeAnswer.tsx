@@ -18,7 +18,7 @@ export function TypeAnswer({ send, onAnswer }: { send: (text: string) => Promise
   return (
     <form className="typed" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <label htmlFor="typed">Type your answer, in any language or a mix</label>
-      <textarea id="typed" rows={4} maxLength={LONGEST} autoFocus value={text} onChange={(e) => setText(e.target.value)}
+      <textarea id="typed" rows={4} spellCheck={false} maxLength={LONGEST} autoFocus value={text} onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(); } }} />
       <div className="actions">
         <button type="submit" className="dark" disabled={busy || !text.trim()}>{busy ? "Sending…" : "Check my answer"}</button>

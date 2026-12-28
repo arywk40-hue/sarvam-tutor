@@ -117,7 +117,7 @@ export function Doubts({ doc, calls, language, active, chat, chats, onSaved, onN
           {!checked && text && <p role="status" className="cite">This is what I read in your photo. Correct it if needed, then send it. I can't read diagrams.</p>}
           {photo.error && <p role="alert" className="error inline">{photo.error}</p>}
           <label htmlFor="doubt" className="sr-only">Your question</label>
-          <textarea id="doubt" ref={box} rows={1} maxLength={LONGEST} value={text} placeholder="Ask anything about your notes"
+          <textarea id="doubt" ref={box} rows={1} spellCheck={false} maxLength={LONGEST} value={text} placeholder="Ask anything about your notes"
                     onPaste={(e) => { const f = [...e.clipboardData.files].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); read(f); } }}
                     onChange={(e) => setText(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(text); } }} />
@@ -183,9 +183,9 @@ function Turn({ doc, turn, shown, onShow, followUps }: {
         <div className="under">
           <Listen key={view.language} label="Listen" load={() => api.doubtSpeech(doc, turn.id, view.language)} />
           <button className="light" onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</button>
-          <select aria-label="Read in" value={view.language} disabled={!!busy} onChange={(e) => void translate(e.target.value)}>
+          <label className="read-in">Read in <select value={view.language} disabled={!!busy} onChange={(e) => void translate(e.target.value)}>
             {LANGUAGES.map(([id, name]) => <option key={id} value={`${id}-IN`} lang={id}>{name}</option>)}
-          </select>
+          </select></label>
           {busy && <span className="cite" role="status">Translating…</span>}
         </div>
         {(view.language !== own || !["en", "hi"].includes(turn.language)) && <p className="cite">Translated from the checked answer.</p>}

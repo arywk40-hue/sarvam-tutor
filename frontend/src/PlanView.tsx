@@ -66,7 +66,7 @@ export function PlanView({ doc, onExplain, onViva, onGo, onChanged }: {
     return (
       <div className="panel ready">
         <h1>{plan && left < 0 ? "That day has passed" : "When do you want to be ready?"}</h1>
-        <p className="lede">Pick the day of your exam or viva. {n ? `I'll share your ${many(n, "page")} over the days until then` : "I'll share your pages over the days until then"} and tell you what to do each day.</p>
+        <p className="lede">Pick the day of your exam or viva. {n ? `I'll share the ${many(n, "page")} worth studying over the days until then` : "I'll share your pages over the days until then"} and tell you what to do each day.</p>
         {n === 0 ? <p className="error inline">These notes have too little text for a plan.</p>
           : loading.error && !plan ? <><p role="alert" className="error inline">{loading.error}</p><button className="light" onClick={() => void load()}>Try again</button></>
           : <PickDay date={date} disabled={!plan && !topics} onPick={choose} />}

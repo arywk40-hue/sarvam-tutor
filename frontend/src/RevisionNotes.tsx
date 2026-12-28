@@ -21,7 +21,7 @@ export function RevisionNotes({ doc, name, count, language }: { doc: string; nam
 
   const maker = (
     <>
-      <Pages count={count} value={pages} onChange={setPages} disabled={!!busy} />
+      <Pages label="Summarise" count={count} value={pages} onChange={setPages} disabled={!!busy} />
       <button className={notes ? "light" : "dark"} onClick={() => void make()} disabled={!!busy}>{busy ? "Writing and checking…" : notes ? "Write new notes" : "Write my notes"}</button>
       {busy && <p role="status" className="cite">This takes up to a minute.</p>}
       {error && <p role="alert" className="error inline">{error}</p>}

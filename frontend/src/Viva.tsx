@@ -71,7 +71,7 @@ export function Viva({ doc, language, active, practise, saved, onScored, onLearn
       <nav className="tabs" aria-label="Questions so far">
         {asked.map((a, i) => (
           <button key={a.q.id} aria-current={i === at ? "true" : undefined} onClick={() => setAt(i)}>
-            <span className="num">{String(i + 1).padStart(2, "0")}</span>{a.q.topic}
+            <span className="num">{String(i + 1).padStart(2, "0")}</span>{a.q.follow_up ? `Follow-up: ${a.q.topic}` : a.q.topic}
           </button>
         ))}
       </nav>

@@ -24,6 +24,7 @@ export function Paper({ doc, count, language, active, saved, onRunning, onScored
   const [pages, setPages] = useState({ first: 1, last: count });
   const [length, setLength] = useState<Length | "own">("short");
   const [own, setOwn] = useState(OWN);
+  const [typed, setTyped] = useState(own);   // the numbers as they are typed, for the total on the card
   const [cover, setCover] = useState<PaperCover | null>(saved?.cover ?? null);
   const [sheet, setSheet] = useState<{ paper: PaperSheet; ends: number } | null>(null);
   const [result, setResult] = useState<PaperResult | null>(saved?.result ?? null);
@@ -78,9 +79,9 @@ export function Paper({ doc, count, language, active, saved, onRunning, onScored
         {(Object.keys(LENGTHS) as Length[]).map((l) => (
           <label key={l}><input type="radio" name="length" checked={length === l} disabled={!!busy} onChange={() => setLength(l)} /><strong>{LENGTHS[l][0]}</strong><span>{LENGTHS[l][1]}</span><span>{LENGTHS[l][2]}</span></label>
         ))}
-        <label><input type="radio" name="length" checked={length === "own"} disabled={!!busy} onChange={() => setLength("own")} /><strong>Your own</strong><span>You set everything</span><span>{marks(sum([own.mcqs * own.mcq_marks, own.written * own.written_marks]))}</span><span>{own.minutes} {own.minutes === 1 ? "minute" : "minutes"}</span></label>
+        <label><input type="radio" name="length" checked={length === "own"} disabled={!!busy} onChange={() => setLength("own")} /><strong>Your own</strong><span>You set everything</span><span>Up to {marks(sum([typed.mcqs * typed.mcq_marks, typed.written * typed.written_marks]))}, {typed.minutes} {typed.minutes === 1 ? "minute" : "minutes"}</span></label>
       </fieldset>
-      {length === "own" && <OwnScheme value={own} onChange={setOwn} disabled={!!busy} />}
+      {length === "own" && <OwnScheme value={own} onChange={(s) => { setOwn(s); setTyped(s); }} onType={setTyped} disabled={!!busy} />}
       <Pages count={count} value={pages} onChange={setPages} disabled={!!busy} />
       <button className="dark" onClick={() => void write()} disabled={!!busy}>{busy ? "Writing and checking your paper…" : "Write my paper"}</button>
       {busy && <p role="status" className="cite">This takes up to a minute.</p>}
@@ -90,10 +91,11 @@ export function Paper({ doc, count, language, active, saved, onRunning, onScored
 }
 
 /** Each number is put right when its field is left, so a paper that can't be marked is never asked for. */
-function OwnScheme({ value, onChange, disabled }: { value: Scheme; onChange: (s: Scheme) => void; disabled: boolean }) {
+function OwnScheme({ value, onChange, onType, disabled }: { value: Scheme; onChange: (s: Scheme) => void; onType: (s: Scheme) => void; disabled: boolean }) {
   const field = (name: keyof Scheme, label: string, min: number, max: number, step = 1) => (
     <label key={name}>{label}
       <input type="number" inputMode={step === 1 ? "numeric" : "decimal"} min={min} max={max} step={step} key={value[name]} defaultValue={value[name]} disabled={disabled}
+             onChange={(e) => { const n = e.target.valueAsNumber; if (n >= min && n <= max) onType({ ...value, [name]: n }); }}
              onBlur={(e) => {
                const typed = e.target.value.trim() === "" ? value[name] : Number(e.target.value);
                const n = Math.min(max, Math.max(min, step === 1 ? Math.round(typed) : Math.round(typed * 100) / 100));
